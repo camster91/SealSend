@@ -97,7 +97,8 @@
     "postcss": "^8.5.10",
     "satori": {
       "fflate": "^0.7.5"
-    }
+    },
+    "ws": "^8.23.0"
   },
   "type": "module"
 }
