@@ -61,26 +61,29 @@ export function createTwilioClient(credentials: TwilioCredentials, fetchImpl: Fe
   };
 }
 
-let client: TwilioClient | null = null;
+// Cached per set of credentials, because the owner can change them on Settings > Email and SMS.
+let cached: { signature: string; client: TwilioClient } | null = null;
 
 export function getTwilioClient(): TwilioClient {
-  if (!client) {
-    const accountSid = process.env.TWILIO_ACCOUNT_SID;
-    const apiKeySid = process.env.TWILIO_API_KEY_SID;
-    const apiKeySecret = process.env.TWILIO_API_KEY_SECRET;
-    const authToken = process.env.TWILIO_AUTH_TOKEN;
+  const accountSid = process.env.TWILIO_ACCOUNT_SID;
+  const apiKeySid = process.env.TWILIO_API_KEY_SID;
+  const apiKeySecret = process.env.TWILIO_API_KEY_SECRET;
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
 
-    if (accountSid && apiKeySid && apiKeySecret) {
-      client = createTwilioClient({ accountSid, username: apiKeySid, password: apiKeySecret });
-    } else if (accountSid && authToken) {
-      client = createTwilioClient({ accountSid, username: accountSid, password: authToken });
-    } else {
-      throw new Error(
-        "Missing Twilio credentials. Set TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN, or TWILIO_ACCOUNT_SID + TWILIO_API_KEY_SID + TWILIO_API_KEY_SECRET"
-      );
-    }
+  let credentials: TwilioCredentials;
+  if (accountSid && apiKeySid && apiKeySecret) {
+    credentials = { accountSid, username: apiKeySid, password: apiKeySecret };
+  } else if (accountSid && authToken) {
+    credentials = { accountSid, username: accountSid, password: authToken };
+  } else {
+    throw new Error(
+      "Missing Twilio credentials. Set TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN, or TWILIO_ACCOUNT_SID + TWILIO_API_KEY_SID + TWILIO_API_KEY_SECRET"
+    );
   }
-  return client;
+
+  const signature = `${credentials.accountSid}:${credentials.username}:${credentials.password}`;
+  if (cached?.signature !== signature) cached = { signature, client: createTwilioClient(credentials) };
+  return cached.client;
 }
 
 export function getTwilioSendOptions(): { messagingServiceSid?: string; from?: string; statusCallback?: string } {

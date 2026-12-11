@@ -17,9 +17,19 @@ CREATE TABLE IF NOT EXISTS admin_users (
   password TEXT NOT NULL,
   name TEXT,
   email_verified_at TIMESTAMP_TEXT,
+  -- The SealSend operator: can open Settings > Email and SMS. Set by hand in D1, never by the app.
+  is_platform_owner INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMP_TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   updated_at TIMESTAMP_TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   UNIQUE (email)
+);
+
+-- Email and SMS provider keys entered on Settings > Email and SMS, encrypted (see src/lib/provider-settings.ts).
+CREATE TABLE IF NOT EXISTS platform_settings (
+  key TEXT PRIMARY KEY,
+  value_encrypted TEXT NOT NULL,
+  updated_by TEXT,
+  updated_at TIMESTAMP_TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
 CREATE TABLE IF NOT EXISTS auth_codes (

@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { TIERS } from "@/lib/constants";
 import { getClientUser } from "@/lib/auth/client-auth";
 import { BetaParticipation } from "@/components/dashboard/BetaParticipation";
+import { ProviderSettingsLink } from "@/components/settings/ProviderSettings";
 
 interface PaidEvent {
   id: string;
@@ -213,6 +214,20 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
         )}
+
+        <ProviderSettingsLink>
+          {(ready) => (
+            <Card>
+              <CardHeader>
+                <CardTitle>Email and SMS</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm text-gray-600">
+                <p>Email is {ready.email ? "on" : "off"} and text messages are {ready.sms ? "on" : "off"}. Only you, the site owner, can see this.</p>
+                <Link href="/settings/email-sms" className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline">Manage Mailgun and Twilio keys →</Link>
+              </CardContent>
+            </Card>
+          )}
+        </ProviderSettingsLink>
 
         <details className="rounded-2xl border border-border bg-white">
           <summary className="flex min-h-12 cursor-pointer items-center px-5 font-medium text-ink">Tools for event planners</summary>
