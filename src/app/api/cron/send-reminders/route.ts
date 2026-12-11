@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db/client";
 import { isAuthorizedCron } from "@/lib/auth/cron-auth";
 import { SQL_NOW } from "@/lib/db/sqlite-dialect";
-import { sendEmail } from "@/lib/email";
+import { isEmailConfigured, sendEmail } from "@/lib/email";
 import { reserveEmailQuota } from "@/lib/email-quota";
 import { buildReminderEmail } from "@/lib/email-templates";
 import { buildReminderSms } from "@/lib/sms-templates";
@@ -76,6 +76,11 @@ export async function GET(request: NextRequest) {
         { error: "Unauthorized" },
         { status: 401 }
       );
+    }
+
+    // With no provider, every reminder would fail: skip the run until one is set up.
+    if (!isEmailConfigured() && !isTwilioConfigured()) {
+      return NextResponse.json({ success: true, eventsChecked: 0, remindersSent: 0, dryRun, skipped: "no_provider" });
     }
 
     // Get reminder timing configuration

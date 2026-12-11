@@ -40,7 +40,9 @@ const wrangler = {
   compatibility_flags: built.compatibilityFlags ?? [],
   no_bundle: true,
   rules: [{ type: "ESModule", globs: ["**/*.js", "**/*.mjs"], fallthrough: true }],
-  workers_dev: true,
+  // Serve only on sealsend.app: no second copy on workers.dev or preview URLs.
+  workers_dev: false,
+  preview_urls: false,
   observability: { enabled: true },
   triggers: { crons: (built.triggers ?? []).filter((t) => t.type === "scheduled").map((t) => t.schedule) },
   vars: {},

@@ -3,10 +3,14 @@ import { query } from "@/lib/db/client";
 import { isAuthorizedCron } from "@/lib/auth/cron-auth";
 import { SQL_NOW } from "@/lib/db/sqlite-dialect";
 import { dispatchAnnouncement } from "@/lib/messages/dispatch-announcement";
+import { isEmailConfigured } from "@/lib/email";
+import { isTwilioConfigured } from "@/lib/twilio";
 
 export async function GET(request: NextRequest) {
   if (!process.env.CRON_SECRET) return NextResponse.json({ error: "Cron secret not configured" }, { status: 500 });
   if (!isAuthorizedCron(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // With no provider, every delivery would fail: leave scheduled announcements queued until one is set up.
+  if (!isEmailConfigured() && !isTwilioConfigured()) return NextResponse.json({ checked: 0, dispatched: 0, skipped: "no_provider" });
   // Only a candidate list: dispatchAnnouncement claims each one atomically, so an
   // overlapping run that picks the same ids skips the ones it loses.
   const ids = (await query<{ id: string }>(

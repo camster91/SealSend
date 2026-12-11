@@ -6,12 +6,15 @@ type FetchHandler = { fetch(request: Request, env: unknown, ctx: ExecutionContex
 
 /**
  * Maps each Cron Trigger schedule (see cloudflare.config.ts) to the route that
- * the VPS crontab used to call. Reminders, announcements, host lifecycle and
- * draft cleanup stay off until their provider/retention gates pass, as in
- * ops/sealsend-maintenance.cron.
+ * the VPS crontab used to call. Host lifecycle emails and draft cleanup stay
+ * off until their retention gates pass, as in ops/sealsend-maintenance.cron.
  */
 export const CRON_ROUTES: Record<string, string> = {
   "* * * * *": "/api/cron/deliver-webhooks",
+  // Scheduled announcements ("Send later") and automatic reminders. Both routes
+  // skip the run while no email or SMS provider is configured.
+  "*/5 * * * *": "/api/cron/send-announcements",
+  "*/15 * * * *": "/api/cron/send-reminders",
   "10 3 * * *": "/api/cron/delete-accounts",
   "15 3 * * *": "/api/cron/cleanup-uploads",
 };

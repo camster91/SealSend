@@ -80,6 +80,29 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Longer caps so the form can't be used to flood one inbox or run up sending
+    // costs from many IP addresses: 10 codes a day per address, 200 an hour overall.
+    const { success: recipientDailyOk } = await rateLimit(`send-code-recipient-day:${recipientKey}`, {
+      max: 10,
+      windowSeconds: 86_400,
+    });
+    if (!recipientDailyOk) {
+      return NextResponse.json(
+        { error: 'Too many codes requested for this address today. Please try again tomorrow.' },
+        { status: 429 }
+      );
+    }
+    const { success: globalLimitOk } = await rateLimit(`send-code-global:${method}`, {
+      max: 200,
+      windowSeconds: 3_600,
+    });
+    if (!globalLimitOk) {
+      return NextResponse.json(
+        { error: 'We are sending a lot of codes right now. Please try again in a few minutes.' },
+        { status: 429 }
+      );
+    }
+
     // While COMMUNICATIONS_TEST_ONLY is on, only allow-listed recipients can get a code.
     // Check before creating one, so the visitor gets a clear answer rather than a send failure.
     if (!isApprovedRecipient(recipientKey)) {
