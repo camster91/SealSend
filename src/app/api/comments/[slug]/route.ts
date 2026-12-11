@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db/client";
 import { commentSchema } from "@/lib/validations";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
+import { containsLink } from "@/lib/comment-spam";
 
 type RouteParams = { params: Promise<{ slug: string }> };
 
@@ -40,7 +41,7 @@ export async function POST(
 ) {
   try {
     const ip = getClientIp(request);
-    const { success } = await rateLimit(`comment:${ip}`, { max: 15, windowSeconds: 600 });
+    const { success } = await rateLimit(`comment:${ip}`, { max: 5, windowSeconds: 600 });
     if (!success) {
       return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
     }
@@ -64,6 +65,16 @@ export async function POST(
         { error: "Invalid data", details: parsed.error.flatten() },
         { status: 400 }
       );
+    }
+
+    // Comments are a public guestbook, so keep spam out: no links, and at most
+    // 30 new comments an hour on one event.
+    if (containsLink(`${parsed.data.author_name} ${parsed.data.message}`)) {
+      return NextResponse.json({ error: "Links aren't allowed in comments." }, { status: 400 });
+    }
+    const { success: eventLimitOk } = await rateLimit(`comment-event:${event.id}`, { max: 30, windowSeconds: 3_600 });
+    if (!eventLimitOk) {
+      return NextResponse.json({ error: "This event is getting a lot of comments. Please try again later." }, { status: 429 });
     }
 
     const comment = await queryOne(

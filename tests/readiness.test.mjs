@@ -1956,9 +1956,13 @@ test('Cloudflare cron triggers match the worker routes and the VPS jobs that are
   const routes = Object.fromEntries([...worker.matchAll(/"([^"]+)": "(\/api\/cron\/[a-z-]+)"/g)].map((match) => [match[1], match[2]]));
   assert.deepEqual(Object.keys(routes).sort(), schedules);
   for (const route of Object.values(routes)) await read(`src/app${route}/route.ts`);
-  // Gated jobs (provider/retention gates in ops/sealsend-maintenance.cron) must not be scheduled by default.
-  for (const gated of ['send-reminders', 'send-announcements', 'send-host-lifecycle', 'cleanup-drafts']) {
+  // Retention-gated jobs (ops/sealsend-maintenance.cron) must not be scheduled by default.
+  for (const gated of ['send-host-lifecycle', 'cleanup-drafts']) {
     assert.doesNotMatch(worker, new RegExp(`"/api/cron/${gated}"`));
+  }
+  // Provider-gated jobs are scheduled, but each run is skipped until an email or SMS provider is configured.
+  for (const gated of ['send-reminders', 'send-announcements']) {
+    assert.match(await read(`src/app/api/cron/${gated}/route.ts`), /if \(!isEmailConfigured\(\) && !isTwilioConfigured\(\)\)/);
   }
   assert.match(worker, /Authorization: `Bearer \$\{env\.CRON_SECRET\}`/);
 });

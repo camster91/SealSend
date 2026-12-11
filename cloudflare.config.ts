@@ -87,6 +87,8 @@ export default defineConfig({
     // Keep in sync with CRON_ROUTES in worker/index.ts.
     triggers: [
       triggers.scheduled({ schedule: "* * * * *" }),
+      triggers.scheduled({ schedule: "*/5 * * * *" }),
+      triggers.scheduled({ schedule: "*/15 * * * *" }),
       triggers.scheduled({ schedule: "10 3 * * *" }),
       triggers.scheduled({ schedule: "15 3 * * *" }),
     ],
