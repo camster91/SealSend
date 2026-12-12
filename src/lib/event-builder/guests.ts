@@ -1,3 +1,5 @@
+import { readLimitError, type UpgradeOptions } from "@/lib/upgrade-offers";
+
 export interface BulkResult {
   /** How many guests the server saved. */
   added: number;
@@ -5,6 +7,8 @@ export interface BulkResult {
   notice?: string;
   /** A plain-words error. Set when nothing could be saved. */
   error?: string;
+  /** Set when the guest limit stopped the import and an upgrade would lift it. */
+  upgrade?: UpgradeOptions;
 }
 
 const GENERIC = "Something went wrong, so no guests were added. Please try again.";
@@ -31,6 +35,11 @@ export function describeBulkResult(status: number, body: unknown): BulkResult {
         ? `${count(skipped)} ${skipped === 1 ? "was" : "were"} already on your list, so ${skipped === 1 ? "it was" : "they were"} skipped.`
         : undefined;
     return { added, notice };
+  }
+  const limit = status === 403 ? readLimitError(body) : null;
+  if (limit?.code === "guest_limit") {
+    const upgrade = limit.upgrade.eventPass || limit.upgrade.pro ? limit.upgrade : undefined;
+    return { added: 0, error: limit.error || `This event is limited to ${limit.limit} guests.`, ...(upgrade ? { upgrade } : {}) };
   }
   if (status === 403 && typeof json.error === "string" && /limit/i.test(json.error)) {
     return { added: 0, error: json.error };

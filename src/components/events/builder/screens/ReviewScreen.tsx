@@ -13,6 +13,7 @@ import { TEXT_LIMITS } from "@/lib/event-builder/field-checks";
 import type { BuilderRsvpField } from "@/lib/event-builder/schema";
 import type { ScreenContext } from "../BuilderShell";
 import { PublishedCelebration } from "../PublishedCelebration";
+import { EventPassOffer } from "@/components/features/UpgradeActions";
 import { Field } from "./Field";
 
 const BUTTON = "inline-flex min-h-11 items-center justify-center rounded-[10px] px-5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 disabled:opacity-60";
@@ -116,7 +117,16 @@ export function ReviewScreen({ ctx }: { ctx: ScreenContext }) {
   const saveChanges = () => run("save", async (id) => router.push(`/events/${id}`));
   const saveDraft = () => run("draft", async (id) => router.push(`/events/${id}`));
 
-  if (live) return <PublishedCelebration eventId={live.id} slug={live.slug} />;
+  const passOffer = ctx.planIntent === "event_pass" ? (live?.id ?? ctx.eventId) : undefined;
+
+  if (live) {
+    return (
+      <div className="space-y-6">
+        <PublishedCelebration eventId={live.id} slug={live.slug} />
+        {passOffer && <EventPassOffer eventId={passOffer} />}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 font-sans">
@@ -124,6 +134,8 @@ export function ReviewScreen({ ctx }: { ctx: ScreenContext }) {
         <h1 className="font-display text-3xl text-ink">Ready to send?</h1>
         <p className="mt-2 text-base text-muted-foreground">Check what guests will see, then make your invite live.</p>
       </div>
+
+      {passOffer && <EventPassOffer eventId={passOffer} />}
 
       <section aria-labelledby="review-copy" className="space-y-4 rounded-2xl border border-border bg-white p-4 sm:p-5">
         <h2 id="review-copy" className="text-sm font-semibold text-ink">What your invitation says</h2>

@@ -6,6 +6,7 @@ import { abortCode, guard, type Statement } from "@/lib/db/sqlite-dialect";
 import { guestBulkSchema } from "@/lib/validations";
 import { validateAndFormatPhone } from "@/lib/phone-validation";
 import { getEffectiveEventLimits, type EventTier } from "@/lib/entitlements";
+import { guestLimitError } from "@/lib/upgrade-offers";
 import { getUserTier } from "@/lib/subscription";
 import { deduplicateGuestImport, type NormalizedGuestImport } from "@/lib/guest-import";
 
@@ -93,7 +94,7 @@ export async function POST(request: Request, { params }: RouteParams) {
     const guestLimit = getEffectiveEventLimits(accountPlan, event.tier as EventTier).guests;
     if (existingGuests.length + guests.length > guestLimit) {
       return NextResponse.json(
-        { error: `This import would exceed the event limit of ${guestLimit} guests.` },
+        guestLimitError(accountPlan, event.tier, guestLimit, `This import would exceed the event limit of ${guestLimit} guests.`),
         { status: 403 }
       );
     }
@@ -154,7 +155,7 @@ export async function POST(request: Request, { params }: RouteParams) {
       const code = abortCode(error);
       if (code === "guest_limit") {
         return NextResponse.json(
-          { error: `This import would exceed the event limit of ${guestLimit} guests.` },
+          guestLimitError(accountPlan, event.tier, guestLimit, `This import would exceed the event limit of ${guestLimit} guests.`),
           { status: 403 },
         );
       }

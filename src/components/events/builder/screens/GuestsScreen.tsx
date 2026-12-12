@@ -7,6 +7,8 @@ import { parseGuestCsv } from "@/lib/guest-import";
 import { describeBulkResult, guestsAddedLabel } from "@/lib/event-builder/guests";
 import type { ScreenContext } from "../BuilderShell";
 import { Field } from "./Field";
+import { UpgradeActions } from "@/components/features/UpgradeActions";
+import type { UpgradeOptions } from "@/lib/upgrade-offers";
 
 interface SavedGuest {
   id: string;
@@ -29,6 +31,8 @@ export function GuestsScreen({ ctx }: { ctx: ScreenContext }) {
   const [addedNow, setAddedNow] = useState(0);
   const [guests, setGuests] = useState<SavedGuest[]>([]);
   const [busy, setBusy] = useState(false);
+  /** The upgrades that would lift the guest limit the last add ran into. */
+  const [limitUpgrade, setLimitUpgrade] = useState<{ eventId: string; options: UpgradeOptions } | null>(null);
 
   const eventId = ctx.eventId;
 
@@ -60,6 +64,7 @@ export function GuestsScreen({ ctx }: { ctx: ScreenContext }) {
       });
       const body: unknown = await res.json().catch(() => null);
       const result = describeBulkResult(res.status, body);
+      setLimitUpgrade(result.upgrade ? { eventId: id, options: result.upgrade } : null);
       if (result.error) return result.error;
       setAddedNow((n) => n + result.added);
       setNotice(result.notice);
@@ -150,6 +155,13 @@ export function GuestsScreen({ ctx }: { ctx: ScreenContext }) {
         </Field>
         <button type="button" disabled={busy} onClick={() => void addPasted()} className={`${BUTTON} border border-ink bg-white text-ink`}>Add these guests</button>
       </section>
+
+      {limitUpgrade && (
+        <section aria-labelledby="guests-upgrade" className="space-y-3 rounded-2xl border border-ink/20 bg-white p-4 sm:p-5">
+          <h2 id="guests-upgrade" className="text-sm font-semibold text-ink">Need room for more guests?</h2>
+          <UpgradeActions eventId={limitUpgrade.eventId} upgrade={limitUpgrade.options} />
+        </section>
+      )}
 
       <div aria-live="polite" className="space-y-1 text-sm text-ink">
         {addedNow > 0 && <p className="font-medium">{guestsAddedLabel(addedNow)}</p>}

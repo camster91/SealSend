@@ -8,13 +8,23 @@ import { isAiCoverConfigured } from '@/lib/ai/image-provider';
 import { ChatBuilder } from '@/components/events/builder/chat/ChatBuilder';
 import { fromEvent } from '@/lib/event-builder/mapping';
 import type { Event, RSVPField } from '@/types/database';
+import { BETA_MODE } from '@/lib/constants';
+import { isEventTierUpgrade } from '@/lib/entitlements';
+import { parsePlanIntent, withPlanIntent } from '@/lib/upgrade-offers';
 
 export const metadata: Metadata = {
   title: 'Chat to Build Event',
 };
 
-export default async function ChatEventPage({ params }: { params: Promise<{ eventId: string }> }) {
+export default async function ChatEventPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ eventId: string }>;
+  searchParams: Promise<{ plan?: string | string[] }>;
+}) {
   const { eventId } = await params;
+  const planIntent = BETA_MODE ? null : parsePlanIntent((await searchParams).plan);
 
   const user = await getCurrentUser();
   if (!user) redirect('/login');
@@ -22,7 +32,7 @@ export default async function ChatEventPage({ params }: { params: Promise<{ even
   if (!access || !roleCan(access.role, 'edit_event')) notFound();
 
   // Without the chat set up, the manual builder is the only way in.
-  if (!isAiChatConfigured()) redirect(`/events/${eventId}/build`);
+  if (!isAiChatConfigured()) redirect(withPlanIntent(`/events/${eventId}/build`, planIntent));
 
   const event = await queryOne<Event>('SELECT * FROM events WHERE id = $1', [eventId]);
   if (!event) notFound();
@@ -38,7 +48,7 @@ export default async function ChatEventPage({ params }: { params: Promise<{ even
   return (
     <div className="py-8">
       <div className="mx-auto max-w-6xl">
-        <ChatBuilder eventId={eventId} initial={fromEvent(event, rsvpFields)} resumed aiCoverEnabled={isAiCoverConfigured()} />
+        <ChatBuilder eventId={eventId} initial={fromEvent(event, rsvpFields)} resumed aiCoverEnabled={isAiCoverConfigured()} planIntent={planIntent && isEventTierUpgrade(event.tier, planIntent) ? planIntent : undefined} />
       </div>
     </div>
   );
