@@ -12,6 +12,8 @@ import { BetaFeedback } from '@/components/dashboard/BetaFeedback';
 import { OnboardingChecklist } from '@/components/dashboard/OnboardingChecklist';
 import { queryOne } from '@/lib/db/client';
 import { BETA_MODE } from '@/lib/constants';
+import { canCreateEvent, getEffectiveEventLimits } from '@/lib/entitlements';
+import { CheckoutButton } from '@/components/features/UpgradeActions';
 import { SealMark } from '@/components/layout/Logo';
 import { Calendar, MapPin, Plus } from 'lucide-react';
 
@@ -96,9 +98,15 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 ? 'Review the annual plan and continue to secure Stripe checkout.'
                 : 'Create your event first, then apply this one-time event upgrade.'}
             </p>
-            <Link href={plan === 'pro_annual' ? '/pricing' : `/events/new?plan=${encodeURIComponent(plan)}`} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-input bg-white px-4 text-sm font-medium text-ink hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2">
-              {plan === 'pro_annual' ? 'Continue to Pro checkout' : 'Create your event'}
-            </Link>
+            {plan === 'pro_annual' ? (
+              accountPlan === 'pro_annual'
+                ? <p className="mt-3 text-sm font-medium text-ink">You already have SealSend Pro.</p>
+                : <CheckoutButton plan="pro_annual" variant="secondary" className="mt-3">Continue to Pro checkout</CheckoutButton>
+            ) : (
+              <Link href={`/events/new?plan=${encodeURIComponent(plan)}`} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-input bg-white px-4 text-sm font-medium text-ink hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2">
+                Create your event
+              </Link>
+            )}
           </div>
         )}
         {/* Header */}
@@ -320,9 +328,9 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           <UsageStats
             tier={accountPlan === 'pro_annual' ? 'SealSend Pro' : accountPlan === 'beta' ? 'Free beta' : 'free'}
             eventsUsed={activeOwnedEvents.length}
-            eventsLimit={accountPlan === 'pro_annual' ? -1 : 1}
+            eventsLimit={canCreateEvent(accountPlan, Number.MAX_SAFE_INTEGER) ? -1 : 1}
             guestsUsed={Number(guestUsage?.largest_event_guest_count ?? 0)}
-            guestsLimit={accountPlan === 'beta' ? 100 : accountPlan === 'pro_annual' ? 2500 : 15}
+            guestsLimit={getEffectiveEventLimits(accountPlan, 'free').guests}
           />
         </details>
         <BetaFeedback />

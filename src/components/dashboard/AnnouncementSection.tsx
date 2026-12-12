@@ -17,8 +17,8 @@ export function AnnouncementSection({ eventId, hasAccess, smsEnabled = false }: 
 
   return (
     <FeatureGate
-      requiredTier="pro"
-      currentTier={hasAccess ? "pro" : "free"}
+      hasAccess={hasAccess}
+      eventId={eventId}
       featureName="Announcements"
       featureDescription="Send announcements to your event guests."
       mode="banner"
