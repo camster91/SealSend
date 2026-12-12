@@ -40,6 +40,8 @@ const PLAIN_VALUES = {
   // Override with NEXT_PUBLIC_SITE_URL at build time for a workers.dev rehearsal, so links don't point at production.
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL ?? "https://sealsend.app",
   PAYMENTS_TEST_ONLY: "true",
+  // "true" turns on Stripe Tax for every Checkout session (and requires a billing address). Set up Stripe Tax first.
+  STRIPE_AUTOMATIC_TAX: "false",
   COMMUNICATIONS_TEST_ONLY: "false",
   ENABLE_STALE_DRAFT_CLEANUP: "false",
   ENABLE_ORPHAN_UPLOAD_CLEANUP: "false",
