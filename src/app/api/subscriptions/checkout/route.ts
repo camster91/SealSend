@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiHost } from '@/lib/auth/api-auth';
 import { getStripe } from "@/lib/stripe";
-import { buildAnnualProCheckoutParams, isAnnualProCheckoutAvailable } from "@/lib/billing";
+import { blocksNewProCheckout, buildAnnualProCheckoutParams, isAnnualProCheckoutAvailable } from "@/lib/billing";
+import { getStoredProSubscription, getStoredStripeCustomerId } from "@/lib/user-billing";
 import { recordActivationEventSafely } from "@/lib/analytics/activation-events";
 import { BETA_MODE } from "@/lib/constants";
 
@@ -50,6 +51,17 @@ export async function POST(request: NextRequest) {
   const priceId = process.env.STRIPE_PRO_YEARLY_PRICE_ID;
   if (!priceId) return NextResponse.json({ error: "Test billing is not configured" }, { status: 503 });
 
+  const [existing, customerId] = await Promise.all([
+    getStoredProSubscription(user.id),
+    getStoredStripeCustomerId(user.id),
+  ]);
+  if (blocksNewProCheckout(existing)) {
+    return NextResponse.json(
+      { error: "You already have SealSend Pro. Use Manage billing in Settings to change it." },
+      { status: 409 }
+    );
+  }
+
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://sealsend.app";
 
   try {
@@ -58,6 +70,7 @@ export async function POST(request: NextRequest) {
       buildAnnualProCheckoutParams({
         userId: user.id,
         userEmail: user.email,
+        customerId,
         priceId,
         siteUrl,
       })
