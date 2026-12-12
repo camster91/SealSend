@@ -805,10 +805,13 @@ test('every sitemap marketing page declares a canonical URL', async () => {
     ['src/app/(marketing)/pricing/page.tsx', '/pricing'],
     ['src/app/(marketing)/terms/page.tsx', '/terms'],
     ['src/app/(marketing)/privacy/page.tsx', '/privacy'],
+    ['src/app/(marketing)/refunds/page.tsx', '/refunds'],
   ];
   for (const [file, route] of pages) {
     const source = await read(file);
-    assert.match(source, new RegExp(`canonical:\\s*["']${route.replace('/', '\\/')}["']`), `${route} must declare its canonical URL`);
+    const escaped = route.replace('/', '\\/');
+    // Either an explicit canonical or createMetadata({ path }), which sets the canonical from the path.
+    assert.match(source, new RegExp(`canonical:\\s*["']${escaped}["']|createMetadata\\([^)]*path:\\s*["']${escaped}["']`), `${route} must declare its canonical URL`);
   }
 });
 

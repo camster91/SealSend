@@ -2,6 +2,7 @@ import { MarketingSignupLink } from "@/components/marketing/MarketingAttribution
 import Link from "next/link";
 import { Logo } from "@/components/layout/Logo";
 import { SourceCodeLink } from "@/components/layout/SourceCodeLink";
+import { BETA_MODE } from "@/lib/constants";
 
 const columns = [
   {
@@ -36,6 +37,8 @@ const columns = [
     links: [
       { label: "Terms of Service", href: "/terms" },
       { label: "Privacy Policy", href: "/privacy" },
+      // The refund policy only exists once paid plans are on sale.
+      ...(BETA_MODE ? [] : [{ label: "Refund Policy", href: "/refunds" }]),
     ],
   },
 ];

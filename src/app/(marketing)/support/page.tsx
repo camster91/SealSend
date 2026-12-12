@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BETA_MODE } from "@/lib/constants";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata = createMetadata({
@@ -51,11 +52,24 @@ export default function SupportPage() {
           </div>
         </article>
 
+        {BETA_MODE ? (
         <article className="rounded-2xl border border-border bg-white p-6">
           <h2 className="text-xl font-semibold text-ink">Where things stand</h2>
           <p className="mt-3 text-neutral-600">SealSend is a free beta. Share your event link to invite guests. Emails and text messages to guests, and payments, are turned off for now.</p>
           <p className="mt-4 text-sm text-neutral-500">Please don’t include passwords, payment details or your guest list in a support message.</p>
         </article>
+        ) : (
+        <article className="rounded-2xl border border-border bg-white p-6">
+          <h2 className="text-xl font-semibold text-ink">Billing, cancelling and refunds</h2>
+          <p className="mt-3 text-neutral-600">Signed-in hosts can manage their plan and payment details, or cancel Pro, in Settings &gt; Manage billing. Cancelling stops the next renewal, and Pro stays active until the end of the year you paid for.</p>
+          <p className="mt-3 text-neutral-600">To ask for a refund, email support@sealsend.app from your account email and say which purchase it is. Our refund policy explains when refunds apply.</p>
+          <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
+            <Link className="text-ink underline underline-offset-4" href="/refunds">Refund policy</Link>
+            <Link className="text-ink underline underline-offset-4" href="/pricing">Plans and prices</Link>
+          </div>
+          <p className="mt-4 text-sm text-neutral-500">Please don’t include passwords, payment details or your guest list in a support message.</p>
+        </article>
+        )}
       </section>
     </div>
   );
