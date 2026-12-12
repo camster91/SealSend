@@ -71,6 +71,8 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 
 
       // Look
       await page.getByRole('button', { name: /Next: The look/ }).click();
+      // Colours and fonts are folded away until asked for.
+      await page.getByRole('button', { name: 'Change colours and fonts' }).click();
       await expect(page.getByLabel('Main colour')).toBeVisible();
       await page.getByLabel('Main colour').fill('#2a6f4e');
       await expect(page.getByText('Saved', { exact: true })).toBeVisible();
