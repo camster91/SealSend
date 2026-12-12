@@ -6,23 +6,17 @@ import { Check, ArrowRight, RotateCcw, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { eventDisplayFontFamily, eventFontFamily } from "@/lib/event-font";
 import { ThemeMotif } from "@/components/public-event/ThemeMotif";
-import type { EventLayoutStyle, EventMotif } from "@/types/database";
+import { getEventTemplate, type EventTemplate } from "@/lib/event-templates";
 import { PrimaryCta, SecondaryCta } from "./Cta";
 
 interface PlaygroundExample {
   name: string;
+  /** A real template id from EVENT_TEMPLATES: the example shows its look, and "Use this style" opens it. */
   templateId: string;
   eyebrow: string;
   title: string;
   detail: string;
   note: string;
-  primaryColor: string;
-  backgroundColor: string;
-  displayFont: string;
-  fontFamily: string;
-  layoutStyle: EventLayoutStyle;
-  motif: EventMotif;
-  buttonStyle: "rounded" | "pill" | "square";
   schedule?: string[];
   mealOptions?: string[];
 }
@@ -30,35 +24,21 @@ interface PlaygroundExample {
 const examples: PlaygroundExample[] = [
   {
     name: "Wedding",
-    templateId: "botanical-garden",
+    templateId: "garden-wedding",
     eyebrow: "Together with their families",
     title: "Maya & Lucas",
     detail: "Saturday, June 14 · 4 pm · Conservatory Gardens",
     note: "Ceremony in the glasshouse, followed by dinner under the string lights.",
-    primaryColor: "#2f4f4f",
-    backgroundColor: "#f7f5ef",
-    displayFont: "Cormorant Garamond",
-    fontFamily: "DM Sans",
-    layoutStyle: "arch",
-    motif: "botanical",
-    buttonStyle: "pill",
     schedule: ["Welcome drinks · Fri 7 pm", "Ceremony & dinner · Sat 4 pm"],
     mealOptions: ["Herb chicken", "Pan-seared salmon", "Wild mushroom risotto"],
   },
   {
     name: "Birthday",
-    templateId: "birthday-confetti",
+    templateId: "bold-birthday",
     eyebrow: "You're invited",
     title: "Nora's 30th",
     detail: "Saturday · 7 pm · The courtyard",
     note: "Good friends, wood-fired pizza, and absolutely no speeches.",
-    primaryColor: "#6d28d9",
-    backgroundColor: "#f6f1fc",
-    displayFont: "Fraunces",
-    fontFamily: "DM Sans",
-    layoutStyle: "classic",
-    motif: "celestial",
-    buttonStyle: "pill",
   },
   {
     name: "Dinner party",
@@ -67,16 +47,15 @@ const examples: PlaygroundExample[] = [
     title: "Autumn Supper Club",
     detail: "Sunday · 6 pm · 42 Maple Terrace",
     note: "Seasonal tasting menu around one long table. Bring your favourite bottle.",
-    primaryColor: "#7c2d12",
-    backgroundColor: "#fbf6ec",
-    displayFont: "Playfair Display",
-    fontFamily: "DM Sans",
-    layoutStyle: "editorial",
-    motif: "frame",
-    buttonStyle: "square",
     mealOptions: ["Everything", "Vegetarian", "Gluten-free"],
   },
 ];
+
+function exampleStyle(example: PlaygroundExample): EventTemplate["customization"] {
+  const template = getEventTemplate(example.templateId);
+  if (!template) throw new Error(`Unknown invitation template: ${example.templateId}`);
+  return template.customization;
+}
 
 type DemoStatus = "attending" | "maybe" | "not_attending";
 
@@ -87,7 +66,7 @@ export default function InvitationPlayground() {
   const [meal, setMeal] = useState("");
   const [replied, setReplied] = useState(false);
   const titleId = useId();
-  const current = examples[selected];
+  const current = { ...examples[selected], ...exampleStyle(examples[selected]) };
 
   const selectExample = (index: number) => {
     setSelected(index);
