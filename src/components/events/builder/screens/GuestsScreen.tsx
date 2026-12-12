@@ -113,7 +113,7 @@ export function GuestsScreen({ ctx }: { ctx: ScreenContext }) {
     <div className="space-y-8 font-sans">
       <div>
         <h1 className="font-display text-3xl text-ink">{"Who's coming?"}</h1>
-        <p className="mt-2 text-base text-muted-foreground">Add your guests now, or skip this and do it later. You can send invitations after you publish.</p>
+        <p className="mt-2 text-base text-muted-foreground">Add your guests now, or skip this and do it later. Invites go out when you publish.</p>
       </div>
 
       <section aria-labelledby="guests-add" className="space-y-4 rounded-2xl border border-border bg-white p-4 sm:p-5">
