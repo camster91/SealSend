@@ -54,11 +54,14 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
     not_going_count: number;
     no_reply_count: number;
     public_response_count: number;
+    uninvited_count: number;
     repeated_from_title: string | null;
   }>(
     `SELECT *,
       (SELECT COUNT(*) FROM rsvp_responses WHERE event_id = events.id) AS response_count,
       (SELECT COUNT(*) FROM guests WHERE event_id = events.id) AS guest_count,
+      (SELECT COUNT(*) FROM guests WHERE event_id = events.id AND invite_status IN ('not_sent', 'failed')
+        AND (COALESCE(email, '') <> '' OR COALESCE(phone, '') <> '')) AS uninvited_count,
       (SELECT COUNT(*) FROM rsvp_responses WHERE event_id = events.id AND guest_id IS NULL) AS public_response_count,
       ${attendingPeopleSql("events.id")} AS going_count,
       (SELECT COUNT(*) FROM rsvp_responses WHERE event_id = events.id AND status = 'maybe') AS maybe_count,
@@ -151,7 +154,7 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
                   <p className="mt-1">This event cannot be republished directly. Use Repeat event to create a reviewed new draft.</p>
                 </div>
               )}
-              {!isArchived && !isPublished && canEdit && <PublishEventButton eventId={eventId} isPublished={false} />}
+              {!isArchived && !isPublished && canEdit && <PublishEventButton eventId={eventId} isPublished={false} inviteCount={canSendMessages ? event.uninvited_count ?? 0 : 0} />}
               {isPublished && <ShareEventButton url={publicUrl} title={event.title as string} />}
               <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {showCheckInFirst && <ActionLink href={`/events/${eventId}/check-in`} icon="checkin" label="Check-in" />}

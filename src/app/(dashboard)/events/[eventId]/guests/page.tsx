@@ -14,8 +14,7 @@ import type { Guest } from "@/types/database";
 import { isReminderTarget } from "@/lib/reminder-targets";
 import { useConfirm } from "@/components/ui/Feedback";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
-
-const CONTACT_CONFIRMATION_LABEL = "These guests know me and expect to hear from me.";
+import { CONTACT_CONFIRMATION_LABEL } from "@/lib/publish-invites";
 
 export default function GuestsPage() {
   const params = useParams();
