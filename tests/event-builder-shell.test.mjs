@@ -116,9 +116,9 @@ test('ReviewScreen has the copy, readiness check, publish route and draft button
   }
 });
 
-test('PublishedCelebration has the copy, copy-link, add-guests and reduced motion', async () => {
+test('PublishedCelebration has the copy, copy-link, invite-guests and reduced motion', async () => {
   const src = await read(`${dir}PublishedCelebration.tsx`);
-  for (const needle of ['Your invite is live', 'Copy link', 'Add guests', 'useReducedMotion', 'animate-seal-press', 'aria-live="polite"', 'Link copied']) {
+  for (const needle of ['Your invite is live', 'Copy link', 'Invite guests', 'useReducedMotion', 'animate-seal-press', 'aria-live="polite"', 'Link copied']) {
     assert.ok(src.includes(needle), `missing ${needle}`);
   }
 });
