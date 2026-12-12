@@ -15,7 +15,7 @@ export function PricingHeader() {
         </p>
         {BETA_MODE && <PrimaryCta className="mt-6" />}
         <p className="mt-3 text-sm font-medium text-neutral-600">
-          {BETA_MODE ? "One active event, up to 100 guests, and no payment card required." : "All prices are in USD. Applicable taxes are shown at checkout."}
+          {BETA_MODE ? "One active event, up to 100 guests, and no payment card required." : "Prices in USD. Taxes may apply."}
         </p>
       </div>
     </section>
