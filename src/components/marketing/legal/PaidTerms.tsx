@@ -7,7 +7,7 @@
  * renewal reminder before each Pro renewal (turn on Stripe's upcoming-renewal emails),
  * 30 days' notice of Pro price changes, the chargeback handling, the pro-rated refund
  * when we close an account that did nothing wrong, and the liability cap (fees paid in
- * the 12 months before the claim, at least CAD $100). Taxes are worded so they stay true
+ * the 12 months before the claim, at least USD $100). Taxes are worded so they stay true
  * whether or not Stripe Tax (STRIPE_AUTOMATIC_TAX) is turned on.
  */
 import Link from "next/link";
@@ -135,7 +135,7 @@ export function PaidTerms() {
 
         <section>
           <h2 className={h2Class}>16. Limits on our responsibility</h2>
-          <p>To the fullest extent the law allows, we are not responsible for indirect or consequential losses, such as lost events, lost guests or lost profits. Our total liability to you for anything related to the Service is limited to the greater of (a) the fees you paid us in the 12 months before the event that led to the claim, or (b) CAD $100. Nothing in these terms limits rights you have under law that cannot be limited, including consumer protection law.</p>
+          <p>To the fullest extent the law allows, we are not responsible for indirect or consequential losses, such as lost events, lost guests or lost profits. Our total liability to you for anything related to the Service is limited to the greater of (a) the fees you paid us in the 12 months before the event that led to the claim, or (b) USD $100. Nothing in these terms limits rights you have under law that cannot be limited, including consumer protection law.</p>
         </section>
 
         <section>

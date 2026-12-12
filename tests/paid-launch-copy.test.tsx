@@ -98,7 +98,7 @@ test('paid terms cover plans, renewal, payment, taxes, refunds, chargebacks and 
     'Last updated: December 12, 2026', 'US dollars (USD)', 'paid once for one event', 'renews automatically',
     'reminder before each renewal', 'Settings &gt; Manage billing', 'until the end of the year you already paid for',
     'processed by Stripe', 'Taxes may apply', 'at least 30 days before a new price', 'href="/refunds"', 'Chargebacks',
-    'fees you paid us in the 12 months before', 'CAD $100', SUPPORT_EMAIL, 'Ontario',
+    'fees you paid us in the 12 months before', 'USD $100', SUPPORT_EMAIL, 'Ontario',
   ]) assert.ok(html.includes(phrase), `paid terms must say: ${phrase}`);
   assert.doesNotMatch(html, /free beta|beta plan/i);
   assert.doesNotMatch(html, taxAtCheckout);
