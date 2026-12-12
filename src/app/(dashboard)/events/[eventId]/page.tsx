@@ -25,6 +25,7 @@ import { PublishEventButton } from '@/components/dashboard/PublishEventButton';
 import { formatDateTime } from '@/lib/utils';
 import { noReplyCountSql } from '@/lib/reply-counts';
 import { attendingPeopleSql } from '@/lib/event-stats';
+import { canBuyEventPass } from '@/lib/billing';
 
 interface EventDetailPageProps {
   params: Promise<{ eventId: string }>;
@@ -267,7 +268,9 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
         {canEdit && !isArchived && <div className="mt-6"><EventClientPanel eventId={eventId} /></div>}
 
             <div className="flex flex-wrap items-center gap-3">
-            {access.role === 'owner' && !isArchived && <UpgradeButton eventId={eventId} currentTier={event.tier as string} />}
+            {access.role === 'owner' && !isArchived && (canBuyEventPass(accountPlan)
+              ? <UpgradeButton eventId={eventId} currentTier={event.tier as string} />
+              : <span className="inline-flex items-center rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">Included in SealSend Pro</span>)}
             {smsBalance !== null && roleCan(access.role, 'manage_billing') && !isArchived && <SmsTopUpButton eventId={eventId} balance={smsBalance} />}
             </div>
             <div className="space-y-2">
