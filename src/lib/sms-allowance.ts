@@ -1,5 +1,5 @@
 import { batch, query, queryOne } from "@/lib/db/client";
-import { abortCode, guard } from "@/lib/db/sqlite-dialect";
+import { abortCode, guard, type Statement } from "@/lib/db/sqlite-dialect";
 import { SMS_TOP_UP } from "@/lib/constants";
 import type { AccountPlan } from "@/lib/entitlements";
 
@@ -95,3 +95,46 @@ export async function releaseSmsReservation(eventId: string, reference: string):
   );
 }
 
+
+/**
+ * Debits up to `maxSegments` of the event's remaining balance for a refunded or disputed
+ * purchase. Capped at the balance, so segments already sent are never charged back as a
+ * negative balance; writes nothing when the balance is empty. Idempotent per reference.
+ */
+export function smsRevokeStatement(
+  eventId: string,
+  maxSegments: number,
+  reason: "event_pass" | "sms_top_up",
+  reference: string,
+): Statement {
+  return {
+    text: `INSERT INTO event_sms_ledger (event_id, delta_segments, reason, reference)
+           SELECT $1, -MIN($2, COALESCE(SUM(delta_segments), 0)), $3, $4
+             FROM event_sms_ledger
+            WHERE event_id = $1
+           HAVING MIN($2, COALESCE(SUM(delta_segments), 0)) > 0
+           ON CONFLICT (reference) DO NOTHING`,
+    params: [eventId, Math.max(0, Math.trunc(maxSegments)), reason, reference],
+  };
+}
+
+/** Credits back exactly what a revoke row debited (none if it debited nothing). Idempotent per reference. */
+export function smsRestoreStatement(eventId: string, revokeReference: string, reference: string): Statement {
+  return {
+    text: `INSERT INTO event_sms_ledger (event_id, delta_segments, reason, reference)
+           SELECT event_id, -delta_segments, reason, $3
+             FROM event_sms_ledger
+            WHERE event_id = $1 AND reference = $2 AND delta_segments < 0
+           ON CONFLICT (reference) DO NOTHING`,
+    params: [eventId, revokeReference, reference],
+  };
+}
+
+/** Segments a top-up checkout credited, or null if that checkout never credited any. */
+export async function smsTopUpCredit(checkoutSessionId: string): Promise<number | null> {
+  const row = await queryOne<{ delta_segments: number }>(
+    "SELECT delta_segments FROM event_sms_ledger WHERE reference = $1 AND reason = 'sms_top_up' AND delta_segments > 0",
+    [`stripe:${checkoutSessionId}`],
+  );
+  return row ? Number(row.delta_segments) : null;
+}

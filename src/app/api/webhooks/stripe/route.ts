@@ -16,7 +16,15 @@ import {
 } from "@/lib/billing";
 import type { OrganizerPlan } from "@/lib/constants";
 import { EVENT_PASS, ORGANIZER_PLANS, SMS_TOP_UP } from "@/lib/constants";
-import { grantSmsSegments } from "@/lib/sms-allowance";
+import { grantSmsSegments, smsRestoreStatement, smsRevokeStatement, smsTopUpCredit } from "@/lib/sms-allowance";
+import {
+  disputeKeepsFunds,
+  isFullRefund,
+  resolveChargePurchase,
+  restoreReference,
+  revokeReference,
+  type ChargePurchase,
+} from "@/lib/stripe-refunds";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -259,31 +267,62 @@ async function handlePaymentFailed(invoice: Stripe.Invoice) {
   await handleOrganizerInvoice(subscriptionId, "past_due");
 }
 
-async function handleChargeRevoked(chargeId: string, eventId: string | undefined, sessionId: string | undefined, reason: "refund" | "dispute") {
-  const targetEvent = eventId && UUID_PATTERN.test(eventId)
-    ? eventId
-    : sessionId
-      ? (await query<{ id: string }>("SELECT id FROM events WHERE payment_id = $1 LIMIT 1", [sessionId]))[0]?.id
-      : undefined;
-  if (!targetEvent) return;
+/**
+ * Undoes a fully refunded or disputed one-time purchase. Event Pass: the event drops to free
+ * and loses up to the pass's included SMS segments. SMS top-up: only that top-up's segments
+ * are debited; the event tier is untouched. Subscription invoices are left to the
+ * customer.subscription.* events Stripe sends next. Every ledger write is idempotent per charge.
+ */
+async function handleChargeRevoked(chargeId: string, purchase: ChargePurchase, reason: "refund" | "dispute") {
+  if (purchase.kind === "subscription" || purchase.kind === "unknown") {
+    console.info(`[Stripe Webhook] ${reason} on charge ${chargeId}: ${purchase.kind} purchase, nothing changed locally`);
+    return;
+  }
+  const reference = revokeReference(reason, chargeId);
+
+  if (purchase.kind === "sms_top_up") {
+    const credited = purchase.checkoutSessionId ? await smsTopUpCredit(purchase.checkoutSessionId) : SMS_TOP_UP.segments;
+    if (!credited) {
+      console.info(`[Stripe Webhook] ${reason} on charge ${chargeId}: SMS top-up was never credited, nothing to debit`);
+      return;
+    }
+    await batch([smsRevokeStatement(purchase.eventId, credited, "sms_top_up", reference)]);
+    return;
+  }
 
   await batch([
     {
       text: `UPDATE events SET tier = 'free', max_responses = $1, updated_at = ${SQL_NOW}
               WHERE id = $2 AND tier = 'event_pass'`,
-      params: [TIERS.free.maxResponses, targetEvent],
+      params: [TIERS.free.maxResponses, purchase.eventId],
     },
-    {
-      // Claw back any remaining unused SMS segments idempotently per charge/dispute.
-      text: `INSERT INTO event_sms_ledger (event_id, delta_segments, reason, reference)
-             SELECT $1, -COALESCE(SUM(delta_segments), 0), 'event_pass', $2
-               FROM event_sms_ledger
-              WHERE event_id = $1
-             HAVING COALESCE(SUM(delta_segments), 0) > 0
-             ON CONFLICT (reference) DO NOTHING`,
-      params: [targetEvent, `stripe:revoke:${reason}:${chargeId}`],
-    },
+    smsRevokeStatement(purchase.eventId, EVENT_PASS.smsSegmentsIncluded, "event_pass", reference),
   ]);
+}
+
+/**
+ * A dispute closed in SealSend's favour (won, or an inquiry closed without a chargeback)
+ * gives back what charge.dispute.created revoked: the segments that revoke row debited and,
+ * for an Event Pass, the tier, but only while the event still points at that checkout.
+ */
+async function handleChargeRestored(chargeId: string, purchase: ChargePurchase) {
+  if (purchase.kind === "subscription" || purchase.kind === "unknown") {
+    console.info(`[Stripe Webhook] dispute closed on charge ${chargeId}: ${purchase.kind} purchase, nothing changed locally`);
+    return;
+  }
+  const statements = [smsRestoreStatement(purchase.eventId, revokeReference("dispute", chargeId), restoreReference(chargeId))];
+  if (purchase.kind === "event_pass") {
+    if (purchase.checkoutSessionId) {
+      statements.unshift({
+        text: `UPDATE events SET tier = 'event_pass', max_responses = $1, updated_at = ${SQL_NOW}
+                WHERE id = $2 AND tier = 'free' AND payment_id = $3`,
+        params: [TIERS.event_pass.maxResponses, purchase.eventId, purchase.checkoutSessionId],
+      });
+    } else {
+      console.warn(`[Stripe Webhook] dispute won on charge ${chargeId}: checkout session not found, Event Pass tier not restored`);
+    }
+  }
+  await batch(statements);
 }
 
 async function handlePaymentSucceeded(invoice: Stripe.Invoice) {
@@ -373,15 +412,35 @@ export async function POST(request: NextRequest) {
       }
       case "charge.refunded": {
         const charge = event.data.object as Stripe.Charge;
-        if (charge.refunded) {
-          await handleChargeRevoked(charge.id, charge.metadata?.eventId, charge.metadata?.checkoutSessionId, "refund");
+        if (!isFullRefund(charge)) {
+          // Partial refunds (e.g. a goodwill credit) keep the purchase; only a full refund revokes it.
+          console.info(`[Stripe Webhook] partial refund on charge ${charge.id} (${charge.amount_refunded}/${charge.amount}), nothing changed`);
+          break;
         }
+        const purchase = await resolveChargePurchase(getStripe(), {
+          paymentIntent: charge.payment_intent as string | Stripe.PaymentIntent | null,
+          chargeMetadata: charge.metadata,
+          chargeInvoice: (charge as { invoice?: string | { id: string } | null }).invoice,
+        });
+        await handleChargeRevoked(charge.id, purchase, "refund");
         break;
       }
-      case "charge.dispute.created": {
+      case "charge.dispute.created":
+      case "charge.dispute.closed": {
         const dispute = event.data.object as Stripe.Dispute;
         const chargeId = idOf(dispute.charge as string | Stripe.Charge | null) ?? dispute.id;
-        await handleChargeRevoked(chargeId, dispute.metadata?.eventId, dispute.metadata?.checkoutSessionId, "dispute");
+        if (event.type === "charge.dispute.closed" && !disputeKeepsFunds(dispute.status)) {
+          // A lost dispute keeps what charge.dispute.created already revoked.
+          console.info(`[Stripe Webhook] dispute on charge ${chargeId} closed as ${dispute.status}, nothing changed`);
+          break;
+        }
+        const charge = typeof dispute.charge === "object" && dispute.charge ? dispute.charge : null;
+        const purchase = await resolveChargePurchase(getStripe(), {
+          paymentIntent: (dispute.payment_intent ?? charge?.payment_intent) as string | Stripe.PaymentIntent | null,
+          chargeMetadata: charge?.metadata,
+        });
+        if (event.type === "charge.dispute.created") await handleChargeRevoked(chargeId, purchase, "dispute");
+        else await handleChargeRestored(chargeId, purchase);
         break;
       }
     }
