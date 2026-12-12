@@ -95,9 +95,9 @@ export async function POST(request: Request, { params }: Params) {
     if (existing.event_id !== eventId) return NextResponse.json({ error: "That didn't save. Try again." }, { status: 409 });
     return NextResponse.json(asGuest(existing));
   }
-  const event = await db.queryOne<{ user_id: string; tier: string; status: string }>("SELECT user_id, tier, status FROM events WHERE id = $1", [eventId]);
+  const event = await db.queryOne<{ user_id: string; tier: string; status: string; beta_guest_limit: number | null }>("SELECT user_id, tier, status, beta_guest_limit FROM events WHERE id = $1", [eventId]);
   if (!event) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const limit = getEffectiveEventLimits(await getUserTier(event.user_id), event.tier as EventTier).guests;
+  const limit = getEffectiveEventLimits(await getUserTier(event.user_id), event.tier as EventTier, event.beta_guest_limit).guests;
   try {
     await db.batch([
       guard("EXISTS (SELECT 1 FROM events WHERE id = $1 AND status = 'published')", [eventId], "not_live"),
