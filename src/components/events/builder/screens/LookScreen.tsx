@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ImageIcon, Link as LinkIcon, Video } from "lucide-react";
+import { ChevronDown, ImageIcon, Link as LinkIcon, Video } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { cn } from "@/lib/utils";
@@ -54,6 +54,8 @@ export function LookScreen({ ctx }: { ctx: ScreenContext }) {
   const { data } = ctx;
   const custom = data.customization;
   const [busy, setBusy] = useState(false);
+  // Picking a style above sets colours and fonts, so fine-tuning stays folded away until asked for.
+  const [coloursOpen, setColoursOpen] = useState(false);
   const [failed, setFailed] = useState<string>();
   // A half-typed or non-https image link stays here, with an error, until it is one the server accepts.
   const [typedLink, setTypedLink] = useState<string>();
@@ -162,58 +164,71 @@ export function LookScreen({ ctx }: { ctx: ScreenContext }) {
         </ul>
       </section>
 
-      <section aria-labelledby="look-colours" className="space-y-5 rounded-2xl border border-border bg-white p-5">
-        <h2 id="look-colours" className="text-sm font-semibold text-ink">Colours and font</h2>
-        <div className="grid gap-5 sm:grid-cols-2">
-          {(["primaryColor", "backgroundColor"] as const).map((key) => (
-            <Field key={key} id={key} label={key === "primaryColor" ? "Main colour" : "Background colour"}>
+      <section aria-labelledby="look-colours" className="rounded-2xl border border-border bg-white">
+        <h2 id="look-colours">
+          <button
+            type="button"
+            aria-expanded={coloursOpen}
+            aria-controls="look-colours-body"
+            onClick={() => setColoursOpen((o) => !o)}
+            className="flex min-h-11 w-full items-center justify-between rounded-2xl px-5 py-3 text-left text-base font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
+          >
+            Change colours and fonts
+            <ChevronDown aria-hidden="true" className={cn("h-5 w-5 transition-transform", coloursOpen && "rotate-180")} />
+          </button>
+        </h2>
+        <div id="look-colours-body" hidden={!coloursOpen} className="space-y-5 border-t border-border px-5 py-5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            {(["primaryColor", "backgroundColor"] as const).map((key) => (
+              <Field key={key} id={key} label={key === "primaryColor" ? "Main colour" : "Background colour"}>
+                {(aria) => (
+                  <div className="flex items-center gap-3">
+                    <input {...aria} type="color" value={custom[key]} onChange={(e) => change({ [key]: e.target.value, themeId: undefined })}
+                      className="h-11 w-14 cursor-pointer rounded-[10px] border border-border bg-white p-1" />
+                    <span className="text-sm text-muted-foreground">{custom[key].toUpperCase()}</span>
+                  </div>
+                )}
+              </Field>
+            ))}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="displayFont" label="Heading font">
               {(aria) => (
-                <div className="flex items-center gap-3">
-                  <input {...aria} type="color" value={custom[key]} onChange={(e) => change({ [key]: e.target.value, themeId: undefined })}
-                    className="h-11 w-14 cursor-pointer rounded-[10px] border border-border bg-white p-1" />
-                  <span className="text-sm text-muted-foreground">{custom[key].toUpperCase()}</span>
-                </div>
+                <Select
+                  {...aria}
+                  className={SELECT}
+                  value={custom.displayFont ?? custom.fontFamily}
+                  options={FONTS}
+                  onChange={(e) => change({ displayFont: e.target.value })}
+                />
               )}
             </Field>
-          ))}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="displayFont" label="Heading font">
-            {(aria) => (
-              <Select
-                {...aria}
-                className={SELECT}
-                value={custom.displayFont ?? custom.fontFamily}
-                options={FONTS}
-                onChange={(e) => change({ displayFont: e.target.value })}
-              />
-            )}
-          </Field>
-          <Field id="fontFamily" label="Body font">
-            {(aria) => <Select {...aria} className={SELECT} value={custom.fontFamily} options={FONTS} onChange={(e) => change({ fontFamily: e.target.value })} />}
-          </Field>
-          <Field id="layoutStyle" label="Layout style">
-            {(aria) => (
-              <Select
-                {...aria}
-                className={SELECT}
-                value={custom.layoutStyle ?? "classic"}
-                options={LAYOUTS}
-                onChange={(e) => change({ layoutStyle: e.target.value as EventLayoutStyle })}
-              />
-            )}
-          </Field>
-          <Field id="motif" label="Stationery accent">
-            {(aria) => (
-              <Select
-                {...aria}
-                className={SELECT}
-                value={custom.motif ?? "none"}
-                options={MOTIFS}
-                onChange={(e) => change({ motif: e.target.value as EventMotif })}
-              />
-            )}
-          </Field>
+            <Field id="fontFamily" label="Body font">
+              {(aria) => <Select {...aria} className={SELECT} value={custom.fontFamily} options={FONTS} onChange={(e) => change({ fontFamily: e.target.value })} />}
+            </Field>
+            <Field id="layoutStyle" label="Layout style">
+              {(aria) => (
+                <Select
+                  {...aria}
+                  className={SELECT}
+                  value={custom.layoutStyle ?? "classic"}
+                  options={LAYOUTS}
+                  onChange={(e) => change({ layoutStyle: e.target.value as EventLayoutStyle })}
+                />
+              )}
+            </Field>
+            <Field id="motif" label="Stationery accent">
+              {(aria) => (
+                <Select
+                  {...aria}
+                  className={SELECT}
+                  value={custom.motif ?? "none"}
+                  options={MOTIFS}
+                  onChange={(e) => change({ motif: e.target.value as EventMotif })}
+                />
+              )}
+            </Field>
+          </div>
         </div>
       </section>
 
@@ -270,7 +285,8 @@ export function LookScreen({ ctx }: { ctx: ScreenContext }) {
 
         {ctx.aiCoverEnabled && <AiCoverPanel ctx={ctx} onAccepted={() => setTypedLink(undefined)} />}
 
-        {!showVideo && (
+        {/* Crop and focus only mean something once there is an image to frame. */}
+        {Boolean(data.design_url) && !showVideo && (
           <fieldset className="rounded-2xl border border-border p-4">
             <legend className="px-1 text-sm font-semibold text-ink">Artwork crop and focus</legend>
             <div className="grid gap-3 sm:grid-cols-2">
