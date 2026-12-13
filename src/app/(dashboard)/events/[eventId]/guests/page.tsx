@@ -190,35 +190,39 @@ export default function GuestsPage() {
                 ) : (
                   <Bell className="mr-2 h-4 w-4" />
                 )}
-                Send Reminders
-              </Button>
-            )}
-            {hasUnsent && (
-              <Button variant="outline" onClick={handleSendInvites} disabled={sending}>
-                {sending ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Mail className="mr-2 h-4 w-4" />
-                )}
-                Send Invites
+                Send reminders
               </Button>
             )}
             <Button variant="outline" onClick={() => setCsvModalOpen(true)}>
               <Upload className="mr-2 h-4 w-4" />
               Import CSV
             </Button>
-            <a
-              href={`/api/events/${eventId}/guests?format=check-in-csv`}
-              download
-              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-              <Download className="mr-2 h-4 w-4" />
-              Download check-in fallback
-            </a>
-            <Button onClick={() => setModalOpen(true)}>
+            {/* Only useful once there is a list to print. */}
+            {guests.length > 0 && (
+              <a
+                href={`/api/events/${eventId}/guests?format=check-in-csv`}
+                download
+                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Download check-in fallback
+              </a>
+            )}
+            {/* One filled button: sending is the next step once guests are waiting, otherwise adding one. */}
+            <Button variant={hasUnsent ? "outline" : "default"} onClick={() => setModalOpen(true)}>
               <UserPlus className="mr-2 h-4 w-4" />
-              Add Guest
+              Add guest
             </Button>
+            {hasUnsent && (
+              <Button onClick={handleSendInvites} disabled={sending}>
+                {sending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Mail className="mr-2 h-4 w-4" />
+                )}
+                Send invites
+              </Button>
+            )}
           </div>
         </div>
       </div>
