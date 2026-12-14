@@ -11,6 +11,7 @@ import {
 } from "@/lib/auth/organization-access";
 import { generateMagicToken, hashMagicToken, previewMagicToken } from "@/lib/magic-token";
 import { sendEmail } from "@/lib/email";
+import { reserveEmailQuota } from "@/lib/email-quota";
 import { escapeHtml } from "@/lib/utils";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -120,6 +121,8 @@ export async function POST(request: Request, { params }: RouteParams) {
   const inviteUrl = `${siteUrl}/team/workspace/${token}`;
   let delivery: "sent" | "failed" = "sent";
   try {
+    // Counts against the inviter's daily email quota like every other send; over it, the link is still returned.
+    if (!(await reserveEmailQuota(auth.user.id, 1)).success) throw new Error("Daily email limit reached for this account");
     await sendEmail({
       to: parsed.data.email,
       subject: `You were invited to join ${organizationName} on SealSend`,

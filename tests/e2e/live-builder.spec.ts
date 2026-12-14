@@ -71,6 +71,8 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 
 
       // Look
       await page.getByRole('button', { name: /Next: The look/ }).click();
+      // Colours and fonts are folded away until asked for.
+      await page.getByRole('button', { name: 'Change colours and fonts' }).click();
       await expect(page.getByLabel('Main colour')).toBeVisible();
       await page.getByLabel('Main colour').fill('#2a6f4e');
       await expect(page.getByText('Saved', { exact: true })).toBeVisible();
@@ -105,7 +107,11 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 
         && new URL(res.url()).pathname === `/api/events/${eventId}/rsvp-fields`
         && (res.request().postData() ?? '').includes(updatedQuestion));
       await page.getByLabel('Question', { exact: true }).last().fill(updatedQuestion);
-      await page.getByRole('button', { name: 'Publish', exact: true }).click();
+      // A guest is on the list, so Publish sends the invites too, once the host confirms the guests expect them.
+      await page.getByRole('button', { name: 'Publish and send invites', exact: true }).click();
+      const publishDialog = page.getByRole('alertdialog', { name: 'Publish and send invites to 1 guest?' });
+      await publishDialog.getByLabel('These guests know me and expect to hear from me.').check();
+      await publishDialog.getByRole('button', { name: 'Publish and send', exact: true }).click();
       expect((await finalQuestionsSaved).ok()).toBe(true);
 
       await expect(page.getByRole('heading', { name: 'Your invite is live' })).toBeVisible();

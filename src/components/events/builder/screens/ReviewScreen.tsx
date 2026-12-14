@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/Input";
 import { Toggle } from "@/components/ui/Toggle";
+import { useConfirm } from "@/components/ui/Feedback";
 import { defaultInvitationCopy } from "@/lib/invitation-defaults";
 import { getPublicationReadiness, type PublicationBlocker } from "@/lib/publication-readiness";
 import { builderDataToPreviewEvent } from "@/lib/event-builder/mapping";
 import { buildReadinessCandidate, createRsvpSaver, describePublishError, prepareRsvpFields, primaryAction, RSVP_SAVE_FAILED, saveThenAct, type RsvpSaver } from "@/lib/event-builder/review";
 import { rsvpFieldRole } from "@/lib/rsvp-fields";
+import { countUninvited, PUBLISH_AND_SEND_LABEL, publishAndSendConfirm, publishInviteNote, sendInvitesAfterPublish, type InviteSendResult } from "@/lib/publish-invites";
 import { TEXT_LIMITS } from "@/lib/event-builder/field-checks";
 import type { BuilderRsvpField } from "@/lib/event-builder/schema";
 import type { ScreenContext } from "../BuilderShell";
@@ -60,7 +62,23 @@ export function ReviewScreen({ ctx }: { ctx: ScreenContext }) {
   const [serverBlockers, setServerBlockers] = useState<PublicationBlocker[]>([]);
   const [error, setError] = useState<string>();
   const [errorDetails, setErrorDetails] = useState<string[]>([]);
-  const [live, setLive] = useState<{ id: string; slug: string }>();
+  const [live, setLive] = useState<{ id: string; slug: string; invites?: InviteSendResult }>();
+  const confirm = useConfirm();
+  // Guests waiting for an invite: Publish sends to them in the same step.
+  const [uninvited, setUninvited] = useState(0);
+  useEffect(() => {
+    if (!ctx.eventId || ctx.published) return;
+    let cancelled = false;
+    fetch(`/api/events/${ctx.eventId}/guests`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((list: unknown) => {
+        if (!cancelled) setUninvited(Array.isArray(list) ? countUninvited(list) : 0);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [ctx.eventId, ctx.published]);
 
   const action = primaryAction({ published: ctx.published });
   const readiness = getPublicationReadiness(buildReadinessCandidate(data));
@@ -96,11 +114,18 @@ export function ReviewScreen({ ctx }: { ctx: ScreenContext }) {
     }
   };
 
-  const publish = () =>
-    run("publish", async (id) => {
-      // The route toggles status, so a published event must never reach it.
+  const publish = async () => {
+    const inviting = action.callsPublish && uninvited > 0;
+    // Publishing sends the invites too, so the host first confirms these guests expect to hear from them.
+    if (inviting && !(await confirm(publishAndSendConfirm(uninvited)))) return;
+    await run("publish", async (id) => {
       if (!action.callsPublish) return;
-      const res = await fetch(`/api/events/${id}/publish`, { method: "POST" });
+      // Ask for "published" explicitly, so this can never unpublish a live event.
+      const res = await fetch(`/api/events/${id}/publish`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ publish: true }),
+      });
       const body: unknown = await res.json().catch(() => null);
       if (!res.ok) {
         const failure = describePublishError(res.status, body);
@@ -110,9 +135,13 @@ export function ReviewScreen({ ctx }: { ctx: ScreenContext }) {
       }
       const slug = (body as { slug?: string } | null)?.slug;
       if (!slug) throw new Error(SAVE_FAILED);
+      // The guest list's own send route: same limits, and guests already invited are skipped.
+      const sent = inviting ? await sendInvitesAfterPublish(id) : undefined;
       ctx.markPublished();
-      setLive({ id, slug });
+      // The send result shows on the "live" screen itself, not in a toast that goes away.
+      setLive({ id, slug, invites: sent });
     });
+  };
 
   const saveChanges = () => run("save", async (id) => router.push(`/events/${id}`));
   const saveDraft = () => run("draft", async (id) => router.push(`/events/${id}`));
@@ -122,7 +151,7 @@ export function ReviewScreen({ ctx }: { ctx: ScreenContext }) {
   if (live) {
     return (
       <div className="space-y-6">
-        <PublishedCelebration eventId={live.id} slug={live.slug} />
+        <PublishedCelebration eventId={live.id} slug={live.slug} invites={live.invites} />
         {passOffer && <EventPassOffer eventId={passOffer} />}
       </div>
     );
@@ -238,7 +267,7 @@ export function ReviewScreen({ ctx }: { ctx: ScreenContext }) {
         {action.kind === "publish" ? (
           <>
             <button type="button" disabled={busy !== undefined || !readiness.ready} onClick={() => void publish()} className={`${BUTTON} bg-ink text-white`}>
-              {busy === "publish" ? "Publishing..." : action.label}
+              {busy === "publish" ? (uninvited > 0 ? "Publishing and sending..." : "Publishing...") : uninvited > 0 ? PUBLISH_AND_SEND_LABEL : action.label}
             </button>
             <button type="button" disabled={busy !== undefined} onClick={() => void saveDraft()} className={`${BUTTON} border border-ink bg-white text-ink`}>
               {busy === "draft" ? "Saving..." : "Save as draft"}
@@ -250,6 +279,7 @@ export function ReviewScreen({ ctx }: { ctx: ScreenContext }) {
           </button>
         )}
       </div>
+      {action.kind === "publish" && uninvited > 0 && <p className="text-sm text-muted-foreground">{publishInviteNote(uninvited)}</p>}
     </div>
   );
 }

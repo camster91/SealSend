@@ -187,3 +187,12 @@ test("Cloudflare platform modules use @/ aliases, wrap IMAGES in ReadableStream,
     assert.ok(cfConfig.includes(name), `cloudflare.config.ts must declare ${name}`);
   }
 });
+
+test("email gradients have a solid fallback colour for Outlook", () => {
+  for (const file of ["src/lib/email-templates.ts", "src/app/api/auth/send-code/route.ts"]) {
+    const src = readFileSync(file, "utf8");
+    const gradients = src.match(/background:linear-gradient/g) ?? [];
+    assert.ok(gradients.length > 0, file);
+    assert.equal((src.match(/background-color:#[0-9a-f]{6};background:linear-gradient/g) ?? []).length, gradients.length, file);
+  }
+});

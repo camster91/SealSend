@@ -9,6 +9,7 @@ import { generateMagicToken, hashMagicToken, previewMagicToken } from "@/lib/mag
 import { getTeamMemberLimit, type EventTier } from "@/lib/entitlements";
 import { getUserTier } from "@/lib/subscription";
 import { sendEmail } from "@/lib/email";
+import { reserveEmailQuota } from "@/lib/email-quota";
 import { rateLimit } from "@/lib/rate-limit";
 import { escapeHtml } from "@/lib/utils";
 
@@ -187,6 +188,8 @@ export async function POST(request: Request, { params }: Params) {
   const inviteUrl = `${siteUrl}/team/invite/${token}`;
   let delivery: "sent" | "failed" = "sent";
   try {
+    // Counts against the event owner's daily email quota like the event's other sends; over it, the link is still returned.
+    if (!(await reserveEmailQuota(event.user_id, 1)).success) throw new Error("Daily email limit reached for this account");
     await sendEmail({
       to: parsed.data.email,
       subject: `You were invited to help manage ${eventTitle}`,
