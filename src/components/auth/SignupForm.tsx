@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { signupSchema } from "@/lib/validations";
 import { normalizeMarketingChannel } from "@/lib/analytics/marketing-attribution";
+import { authSwitchHref, signupDestination } from "@/lib/auth/post-auth-redirect";
 import Link from "next/link";
 import { EVENT_PASS } from "@/lib/constants";
 
@@ -21,6 +22,9 @@ export function SignupForm({ passwordSignup = false }: { passwordSignup?: boolea
   const searchParams = useSearchParams();
   const authService = new AuthService();
   const plan = searchParams.get("plan");
+  // Where the visitor was heading (a template they picked, for example); otherwise the event builder.
+  const destination = signupDestination(searchParams.get("redirect"), plan);
+  const signInHref = authSwitchHref("/login", { redirect: searchParams.get("redirect"), plan });
   const planLabel = plan === 'pro_annual' ? 'SealSend Pro — $124.99 USD/year' :
     plan === 'event_pass' ? `${EVENT_PASS.name} — $${(EVENT_PASS.priceCents / 100).toFixed(2)} USD per event` :
     plan ? `${plan.charAt(0).toUpperCase()}${plan.slice(1)} — one-time event upgrade` : null;
@@ -49,7 +53,7 @@ export function SignupForm({ passwordSignup = false }: { passwordSignup?: boolea
       });
       const result = await response.json().catch(() => ({}));
       if (response.ok && result.success) {
-        router.push(plan ? `/dashboard?plan=${plan}` : "/dashboard");
+        router.push(destination);
         router.refresh();
       } else {
         setError(result.error || "Could not create your account. Please try again.");
@@ -100,8 +104,7 @@ export function SignupForm({ passwordSignup = false }: { passwordSignup?: boolea
       });
 
       if (result.success) {
-        const redirectTo = plan ? `/dashboard?plan=${plan}` : "/dashboard";
-        router.push(redirectTo);
+        router.push(destination);
         router.refresh();
       } else {
         setError(result.message);
@@ -226,7 +229,7 @@ export function SignupForm({ passwordSignup = false }: { passwordSignup?: boolea
 
         <p className="text-center text-sm text-muted-foreground">
           Already have an account?{" "}
-          <Link href={plan ? `/login?plan=${encodeURIComponent(plan)}` : '/login'} className="font-medium text-ink underline underline-offset-4 decoration-ink/30 hover:decoration-ink">
+          <Link href={signInHref} className="font-medium text-ink underline underline-offset-4 decoration-ink/30 hover:decoration-ink">
             Sign in
           </Link>
         </p>
@@ -275,7 +278,7 @@ export function SignupForm({ passwordSignup = false }: { passwordSignup?: boolea
 
       <p className="text-center text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link href={plan ? `/login?plan=${encodeURIComponent(plan)}` : '/login'} className="font-medium text-ink underline underline-offset-4 decoration-ink/30 hover:decoration-ink">
+        <Link href={signInHref} className="font-medium text-ink underline underline-offset-4 decoration-ink/30 hover:decoration-ink">
           Sign in
         </Link>
       </p>
