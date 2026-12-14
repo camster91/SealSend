@@ -5,7 +5,8 @@ import { queryOne } from "@/lib/db/client";
 import { createCheckoutSession } from "@/lib/stripe";
 import { z } from "zod";
 import { BETA_MODE } from '@/lib/constants';
-import { isStripeKeyAllowed } from '@/lib/billing';
+import { canBuyEventPass, isStripeKeyAllowed } from '@/lib/billing';
+import { getUserTier } from '@/lib/subscription';
 import { recordActivationEventSafely } from '@/lib/analytics/activation-events';
 import { isEventTierUpgrade } from '@/lib/entitlements';
 
@@ -50,13 +51,21 @@ export async function POST(request: NextRequest) {
     const eventAuth = await requireEventPermission(eventId, 'manage_billing');
     if (eventAuth.error) return eventAuth.error;
 
-    const event = await queryOne<{ id: string; title: string; tier: string }>(
-      'SELECT id, title, tier FROM events WHERE id = $1',
+    const event = await queryOne<{ id: string; title: string; tier: string; user_id: string }>(
+      'SELECT id, title, tier, user_id FROM events WHERE id = $1',
       [eventId]
     );
 
     if (!event) {
       return NextResponse.json({ error: "Event not found" }, { status: 404 });
+    }
+
+    // The event owner's annual Pro plan already covers every event; don't sell a pass on top.
+    if (!canBuyEventPass(await getUserTier(event.user_id))) {
+      return NextResponse.json(
+        { error: "SealSend Pro already covers this event." },
+        { status: 409 }
+      );
     }
 
     if (!isStripeKeyAllowed()) {

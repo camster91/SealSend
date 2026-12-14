@@ -90,7 +90,8 @@ For a real deployment, the Stripe webhook endpoint must send `checkout.session.c
 - [ ] Physical-device accessibility checks: iOS and macOS VoiceOver, Android TalkBack, Windows NVDA.
 - [ ] Qualified reviews: privacy and terms, refund/cancellation and entitlement treatment, sales tax, CASL/TCPA.
 - [ ] Launch metrics: activation, conversion, delivery, support, and willingness-to-pay evidence.
-- [ ] A self-serve cancellation path for annual Pro. Workspace plans have one now, but Pro still needs the Stripe dashboard or a billing portal. Decide on the refund/cancellation policy before building it.
+- [ ] Annual Pro self-serve billing: Settings now shows the plan and a **Manage billing** button that opens the Stripe customer portal (`POST /api/billing/portal`). Before launch, configure the portal in the Stripe Dashboard (Settings → Billing → Customer portal) for test and live mode: allow cancelling subscriptions (at period end), updating the payment method and viewing invoices, and set the business links. Decide the refund/cancellation policy and match the portal settings to it.
+- [ ] Sales tax: `STRIPE_AUTOMATIC_TAX=true` turns on Stripe Tax for every Checkout session once Stripe Tax is set up (origin address, registrations). It stays `false` until then.
 
 ## Current production
 
