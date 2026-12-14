@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Upload, Download, AlertCircle, Check } from 'lucide-react';
@@ -28,16 +28,31 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Rows always belong to the file shown: while a new file is read there is nothing to import,
+  // and a read that a newer pick has replaced is ignored when it finishes.
+  const [reading, setReading] = useState(false);
+  const readId = useRef(0);
 
   const loadSelectedFile = useCallback((selectedFile: File | undefined) => {
     if (!selectedFile) return;
 
+    const thisRead = ++readId.current;
     setFile(selectedFile);
+    setParsed([]);
+    setIssues([]);
     setError(null);
     setResult(null);
+    setReading(true);
 
     const reader = new FileReader();
+    reader.onerror = () => {
+      if (thisRead !== readId.current) return;
+      setReading(false);
+      setError('Could not read that file. Please try again.');
+    };
     reader.onload = (event) => {
+      if (thisRead !== readId.current) return;
+      setReading(false);
       const text = event.target?.result as string;
       try {
         const result = parseGuestCsv(text);
@@ -67,7 +82,7 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
   }, [loadSelectedFile]);
 
   const handleImport = useCallback(async () => {
-    if (parsed.length === 0) return;
+    if (reading || parsed.length === 0) return;
 
     setImporting(true);
     setError(null);
@@ -99,7 +114,7 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
     } finally {
       setImporting(false);
     }
-  }, [parsed, issues, eventId, onSuccess]);
+  }, [reading, parsed, issues, eventId, onSuccess]);
 
   const downloadTemplate = () => {
     const csv = 'name,email,phone,notes\n"John Doe",john@example.com,"(555) 123-4567","VIP guest"\n"Jane Smith",jane@example.com,"(555) 987-6543","Vegetarian"\n"Bob Wilson",,,"+1 welcome"';
@@ -114,6 +129,8 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
   };
 
   const reset = () => {
+    readId.current++;
+    setReading(false);
     setFile(null);
     setParsed([]);
     setIssues([]);
@@ -213,7 +230,7 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
               <Button
                 onClick={handleImport}
                 loading={importing}
-                disabled={!file || parsed.length === 0}
+                disabled={!file || reading || parsed.length === 0}
               >
                 {parsed.length > 0 ? `Import ${parsed.length} guest${parsed.length !== 1 ? 's' : ''}` : 'Import'}
               </Button>
