@@ -4,18 +4,49 @@
  * guest list's own route (/send-invites), so its limits and checks all still apply.
  */
 
+import { sqlNowPlus } from "@/lib/db/sqlite-dialect";
+
 /** CASL: the host must say these guests expect to hear from them before anything is sent. */
 export const CONTACT_CONFIRMATION_LABEL = "These guests know me and expect to hear from me.";
 
 export const PUBLISH_AND_SEND_LABEL = "Publish and send invites";
 
-type InviteCandidate = { email?: string | null; phone?: string | null; invite_status?: string | null };
+type InviteCandidate = {
+  email?: string | null;
+  phone?: string | null;
+  invite_status?: string | null;
+  updated_at?: string | Date | null;
+};
+
+/**
+ * The send route marks guests 'pending' while it sends. A row still 'pending' after this long
+ * is from a send that died part-way, so it can be sent again.
+ */
+export const STALE_PENDING_MINUTES = 15;
+
+/** SQL twin of isInviteRetryable, for the guests table. */
+export const RETRYABLE_INVITE_SQL = `(invite_status IN ('not_sent', 'failed')
+  OR (invite_status = 'pending' AND updated_at < ${sqlNowPlus(`-${STALE_PENDING_MINUTES} minutes`)}))`;
+
+/** True when the send route would (re)try this guest's invite. Same rule as the route's SQL. */
+export function isInviteRetryable(guest: InviteCandidate, now: number = Date.now()): boolean {
+  if (guest.invite_status === "not_sent" || guest.invite_status === "failed") return true;
+  if (guest.invite_status !== "pending") return false;
+  const at = guest.updated_at ? new Date(guest.updated_at).getTime() : Number.NaN;
+  return Number.isFinite(at) && now - at > STALE_PENDING_MINUTES * 60_000;
+}
 
 /** Guests the send route would try: a way to reach them and no invite out yet. Same rule as the guest list. */
-export function countUninvited(guests: InviteCandidate[]): number {
-  return guests.filter(
-    (g) => Boolean(g.email || g.phone) && (g.invite_status === "not_sent" || g.invite_status === "failed"),
-  ).length;
+export function countUninvited(guests: InviteCandidate[], now: number = Date.now()): number {
+  return guests.filter((g) => Boolean(g.email || g.phone) && isInviteRetryable(g, now)).length;
+}
+
+/** After a send request, rows it claimed that are still 'pending': sent if a provider took them, else failed. */
+export function splitLeftoverInvites(claimedIds: string[], acceptedIds: ReadonlySet<string>) {
+  return {
+    sent: claimedIds.filter((id) => acceptedIds.has(id)),
+    failed: claimedIds.filter((id) => !acceptedIds.has(id)),
+  };
 }
 
 const guestsWord = (n: number) => `${n} ${n === 1 ? "guest" : "guests"}`;

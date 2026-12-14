@@ -14,7 +14,7 @@ import type { Guest } from "@/types/database";
 import { isReminderTarget } from "@/lib/reminder-targets";
 import { useConfirm } from "@/components/ui/Feedback";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
-import { CONTACT_CONFIRMATION_LABEL } from "@/lib/publish-invites";
+import { CONTACT_CONFIRMATION_LABEL, isInviteRetryable } from "@/lib/publish-invites";
 
 export default function GuestsPage() {
   const params = useParams();
@@ -64,7 +64,7 @@ export default function GuestsPage() {
   async function handleSendInvites() {
     setNotice(null);
     const pendingCount = guests.filter(
-      (g) => (g.email || g.phone) && (g.invite_status === "not_sent" || g.invite_status === "failed")
+      (g) => (g.email || g.phone) && isInviteRetryable(g)
     ).length;
 
     if (pendingCount === 0) {
@@ -158,7 +158,7 @@ export default function GuestsPage() {
   }
 
   const hasUnsent = guests.some(
-    (g) => (g.email || g.phone) && (g.invite_status === "not_sent" || g.invite_status === "failed")
+    (g) => (g.email || g.phone) && isInviteRetryable(g)
   );
 
   const hasRemindable = guests.some(

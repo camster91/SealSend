@@ -25,6 +25,7 @@ import { PublishEventButton } from '@/components/dashboard/PublishEventButton';
 import { formatDateTime } from '@/lib/utils';
 import { noReplyCountSql } from '@/lib/reply-counts';
 import { attendingPeopleSql } from '@/lib/event-stats';
+import { RETRYABLE_INVITE_SQL } from '@/lib/publish-invites';
 
 interface EventDetailPageProps {
   params: Promise<{ eventId: string }>;
@@ -60,7 +61,7 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
     `SELECT *,
       (SELECT COUNT(*) FROM rsvp_responses WHERE event_id = events.id) AS response_count,
       (SELECT COUNT(*) FROM guests WHERE event_id = events.id) AS guest_count,
-      (SELECT COUNT(*) FROM guests WHERE event_id = events.id AND invite_status IN ('not_sent', 'failed')
+      (SELECT COUNT(*) FROM guests WHERE event_id = events.id AND ${RETRYABLE_INVITE_SQL}
         AND (COALESCE(email, '') <> '' OR COALESCE(phone, '') <> '')) AS uninvited_count,
       (SELECT COUNT(*) FROM rsvp_responses WHERE event_id = events.id AND guest_id IS NULL) AS public_response_count,
       ${attendingPeopleSql("events.id")} AS going_count,
