@@ -28,3 +28,16 @@ test("Export CSV shows an error and gives Safari time to start the download", ()
   assert.match(button, /setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 1000\)/);
   assert.match(button, /role="alert"/);
 });
+
+test("small fixes: back links are tap-sized, pasted codes keep their digits, no Copy Email HTML", () => {
+  for (const page of ["guests", "responses", "comments", "signups", "analytics"]) {
+    const src = read(`src/app/(dashboard)/events/[eventId]/${page}/page.tsx`);
+    assert.match(src, /className="mb-2 inline-flex min-h-11 items-center[^"]*"\s*>\s*<ArrowLeft[^>]*\/>\s*Back to event/, page);
+  }
+  for (const form of ["EnhancedLoginForm", "SignupForm"]) {
+    const src = read(`src/components/auth/${form}.tsx`);
+    assert.match(src, /setCode\(e\.target\.value\.replace\(\/\\D\/g, ""\)\.slice\(0, 6\)\)/, form);
+    assert.doesNotMatch(src, /maxLength=\{6\}/, form);
+  }
+  assert.doesNotMatch(read("src/components/dashboard/ExportTools.tsx"), /Copy Email HTML/);
+});

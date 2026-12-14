@@ -141,8 +141,8 @@ export function SignupForm({ passwordSignup = false }: { passwordSignup?: boolea
             autoComplete="one-time-code"
             placeholder="Enter 6-digit code"
             value={code}
-            onChange={(e) => setCode(e.target.value)}
-            maxLength={6}
+            // No maxLength: a pasted "123 456" would be cut to "123 45". Keep the first 6 digits instead.
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
           />
 
           {error && (

@@ -262,12 +262,9 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
 
         {canEdit && !isArchived && <div><HostSocial eventId={eventId} slug={event.slug as string} /></div>}
 
-        {canExport && <div>
+        {canExport && event.design_url && <div>
           <ExportTools
             eventTitle={event.title as string}
-            eventDate={event.event_date as string}
-            eventLocation={event.location_name as string}
-            eventSlug={event.slug as string}
             designUrl={event.design_url as string}
           />
         </div>}
