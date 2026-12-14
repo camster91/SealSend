@@ -8,6 +8,12 @@ import { getTwilioClient, getTwilioSendOptions, isTwilioConfigured } from '@/lib
 import { sendCodeSchema } from '@/lib/validations';
 import { assertApprovedRecipient, isApprovedRecipient } from '@/lib/communications-safety';
 import { hashAuthCode } from '@/lib/auth/code-hash';
+import { isSmsCountryAllowed, SMS_SIGN_IN_COUNTRY_MESSAGE } from '@/lib/sms-country';
+
+// Sign-in text codes: at most 3 per IP per 10 minutes and 60 an hour across everyone.
+// (Not exported: a route file may only export its handlers.)
+const SMS_CODES_PER_IP = 3;
+const SMS_CODES_GLOBAL_PER_HOUR = 60;
 
 export async function POST(request: NextRequest) {
   try {
@@ -40,6 +46,18 @@ export async function POST(request: NextRequest) {
 
     const { method, email, phone, eventId } = parsed.data;
 
+    // Text codes cost money and are the target of SMS pumping, so they get a tighter
+    // per-IP limit on top of the one above: 3 per 10 minutes instead of 5.
+    if (method === 'phone') {
+      const { success: smsIpLimitOk } = await rateLimit(`send-code-sms:${ip}`, { max: SMS_CODES_PER_IP, windowSeconds: 600 });
+      if (!smsIpLimitOk) {
+        return NextResponse.json(
+          { error: 'Too many requests. Please wait a few minutes before trying again.' },
+          { status: 429 }
+        );
+      }
+    }
+
     // SMS is off whenever Twilio isn't configured; say so instead of failing at send time.
     if (method === 'phone' && !isTwilioConfigured()) {
       return NextResponse.json(
@@ -66,6 +84,9 @@ export async function POST(request: NextRequest) {
         );
       }
       formattedPhone = phoneValidation.formatted ?? null;
+      if (!formattedPhone || !isSmsCountryAllowed(formattedPhone)) {
+        return NextResponse.json({ error: SMS_SIGN_IN_COUNTRY_MESSAGE }, { status: 400 });
+      }
     }
 
     const recipientKey = method === 'email' ? email!.toLowerCase() : formattedPhone!;
@@ -81,7 +102,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Longer caps so the form can't be used to flood one inbox or run up sending
-    // costs from many IP addresses: 10 codes a day per address, 200 an hour overall.
+    // costs from many IP addresses: 10 codes a day per address, and an hourly cap
+    // overall (200 emails, 60 texts).
     const { success: recipientDailyOk } = await rateLimit(`send-code-recipient-day:${recipientKey}`, {
       max: 10,
       windowSeconds: 86_400,
@@ -93,10 +115,13 @@ export async function POST(request: NextRequest) {
       );
     }
     const { success: globalLimitOk } = await rateLimit(`send-code-global:${method}`, {
-      max: 200,
+      max: method === 'phone' ? SMS_CODES_GLOBAL_PER_HOUR : 200,
       windowSeconds: 3_600,
     });
     if (!globalLimitOk) {
+      if (method === 'phone') {
+        console.warn(`[sms-cap] Sign-in text codes hit the global cap of ${SMS_CODES_GLOBAL_PER_HOUR} an hour; refusing until it clears.`);
+      }
       return NextResponse.json(
         { error: 'We are sending a lot of codes right now. Please try again in a few minutes.' },
         { status: 429 }
