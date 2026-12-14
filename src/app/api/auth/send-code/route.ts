@@ -225,11 +225,11 @@ function generateEmailTemplate(code: string, role: 'admin' | 'guest', eventId?: 
     <tr>
       <td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-          <tr><td style="height:4px;background:linear-gradient(to right,#7c3aed,#ec4899,#3b82f6);border-radius:16px 16px 0 0;"></td></tr>
+          <tr><td bgcolor="#7c3aed" style="height:4px;background-color:#7c3aed;background:linear-gradient(to right,#7c3aed,#ec4899,#3b82f6);border-radius:16px 16px 0 0;"></td></tr>
         </table>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:0 0 16px 16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
           <tr>
-            <td style="background:linear-gradient(135deg,#7c3aed 0%,#6366f1 50%,#3b82f6 100%);padding:40px 32px;text-align:center;">
+            <td bgcolor="#7c3aed" style="background-color:#7c3aed;background:linear-gradient(135deg,#7c3aed 0%,#6366f1 50%,#3b82f6 100%);padding:40px 32px;text-align:center;">
               <h1 style="margin:0;color:#ffffff;font-size:24px;font-weight:700;">
                 ${isAdmin ? 'Login Code' : 'Guest Access Code'}
               </h1>
@@ -266,7 +266,7 @@ function generateEmailTemplate(code: string, role: 'admin' | 'guest', eventId?: 
           </tr>
           <tr>
             <td style="padding:24px 24px 12px;" align="center">
-              <a href="${loginUrl}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6366f1);color:#ffffff;text-decoration:none;padding:14px 40px;border-radius:12px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(99,102,241,0.35);">
+              <a href="${loginUrl}" style="display:inline-block;background-color:#7c3aed;background:linear-gradient(135deg,#7c3aed,#6366f1);color:#ffffff;text-decoration:none;padding:14px 40px;border-radius:12px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(99,102,241,0.35);">
                 ${isAdmin ? 'Go to Login' : 'Access Event'}
               </a>
             </td>
