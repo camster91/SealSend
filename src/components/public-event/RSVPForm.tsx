@@ -324,6 +324,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                 value={scalarValue(formData[field.field_name])}
                 onChange={(e) => updateField(field.field_name, e.target.value)}
                 required={field.is_required}
+                error={customFieldErrors[field.field_name]}
                 autoComplete="email"
               />
             );
@@ -358,6 +359,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                   value={scalarValue(formData[field.field_name])}
                   onChange={(e) => updateField(field.field_name, e.target.value)}
                   required={field.is_required}
+                  error={customFieldErrors[field.field_name]}
                 />
                 {isHeadcount && availableSpots !== null && (
                   <p className="mt-1 text-xs text-gray-500">
@@ -387,6 +389,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                   value={selectedValue}
                   onChange={(e) => updateField(field.field_name, e.target.value)}
                   required={field.is_required}
+                  error={customFieldErrors[field.field_name]}
                 />
               );
             }
@@ -434,6 +437,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                 value={typeof formData[field.field_name] === "string" ? formData[field.field_name] : ""}
                 onChange={(e) => updateField(field.field_name, e.target.value)}
                 required={field.is_required}
+                error={customFieldErrors[field.field_name]}
               />
             );
           case "text":
@@ -457,6 +461,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                 value={typeof formData[field.field_name] === "string" ? formData[field.field_name] : ""}
                 onChange={(e) => updateField(field.field_name, e.target.value)}
                 required={field.is_required}
+                error={customFieldErrors[field.field_name]}
               />
             ) : (
               <Input
@@ -467,6 +472,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                 value={typeof formData[field.field_name] === "string" ? formData[field.field_name] : ""}
                 onChange={(e) => updateField(field.field_name, e.target.value)}
                 required={field.is_required}
+                error={customFieldErrors[field.field_name]}
               />
             );
           }
@@ -617,8 +623,8 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                             options={options.map((opt) => ({ value: opt, label: opt }))}
                             value={selectedValue}
                             onChange={(e) => updatePlusOneAnswer(index, field.field_name, e.target.value)}
+                            error={fieldError}
                           />
-                          {fieldError && <p role="alert" className="mt-1 text-xs text-accent-red">{fieldError}</p>}
                         </div>
                       );
                     }
@@ -630,7 +636,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                           : [];
                       const options = [...new Set([...(field.options || []), ...selected])];
                       return (
-                        <fieldset key={field.id} className="space-y-1.5">
+                        <fieldset key={field.id} className="space-y-1.5" aria-invalid={fieldError ? true : undefined} aria-describedby={fieldError ? `${inputId}-error` : undefined}>
                           <legend className="text-xs font-medium text-neutral-700">
                             {field.field_label}{field.is_required ? " *" : ""}
                           </legend>
@@ -656,7 +662,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                               );
                             })}
                           </div>
-                          {fieldError && <p role="alert" className="text-xs text-accent-red">{fieldError}</p>}
+                          {fieldError && <p id={`${inputId}-error`} className="text-xs text-accent-red">{fieldError}</p>}
                         </fieldset>
                       );
                     }
@@ -670,8 +676,8 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                           value={scalarValue(currentAnswer)}
                           onChange={(e) => updatePlusOneAnswer(index, field.field_name, e.target.value)}
                           className="text-sm"
+                          error={fieldError}
                         />
-                        {fieldError && <p role="alert" className="mt-1 text-xs text-accent-red">{fieldError}</p>}
                       </div>
                     );
                   })}

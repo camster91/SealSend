@@ -11,6 +11,7 @@ interface TextareaProps
 
 const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
   ({ className, label, error, id, ...props }, ref) => {
+    const errorId = id && error ? `${id}-error` : undefined;
     return (
       <div className="space-y-1.5">
         {label && (
@@ -30,8 +31,10 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             className
           )}
           {...props}
+          aria-invalid={error ? true : props["aria-invalid"]}
+          aria-describedby={[props["aria-describedby"], errorId].filter(Boolean).join(" ") || undefined}
         />
-        {error && <p className="text-sm text-accent-red">{error}</p>}
+        {error && <p id={errorId} className="text-sm text-accent-red">{error}</p>}
       </div>
     );
   }

@@ -125,3 +125,9 @@ test('an unpublished or removed event link says so, with only a home link', () =
   const page = readFileSync('src/app/e/[slug]/page.tsx', 'utf8');
   assert.match(page, /WHERE slug = \$1 AND status = \$2',\s*\[slug, 'published'\]\s*\);\s*if \(!event\) notFound\(\);/);
 });
+
+test('custom question errors show by their field', () => {
+  const form = readFileSync('src/components/public-event/RSVPForm.tsx', 'utf8');
+  assert.equal((form.match(/error=\{customFieldErrors\[field\.field_name\]\}/g) ?? []).length, 6);
+  assert.equal((form.match(/error=\{fieldError\}/g) ?? []).length, 2);
+});
