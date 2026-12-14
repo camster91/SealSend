@@ -115,3 +115,13 @@ test('the countdown says "1 day" and "1 hour", not "1 days"', () => {
   assert.equal(countdownText(2, 0), '2 days and 0 hours until event');
   assert.equal(countdownText(0, 5), '5 hours until event');
 });
+
+test('an unpublished or removed event link says so, with only a home link', () => {
+  const notFoundPage = readFileSync('src/app/e/[slug]/not-found.tsx', 'utf8');
+  assert.match(notFoundPage, /This event isn&apos;t available/);
+  assert.match(notFoundPage, /It may have been unpublished or removed\. Check with your host\./);
+  assert.match(notFoundPage, /href="\/"/);
+  assert.doesNotMatch(notFoundPage, /dashboard/i);
+  const page = readFileSync('src/app/e/[slug]/page.tsx', 'utf8');
+  assert.match(page, /WHERE slug = \$1 AND status = \$2',\s*\[slug, 'published'\]\s*\);\s*if \(!event\) notFound\(\);/);
+});
