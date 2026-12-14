@@ -13,6 +13,7 @@ import { InvitePreview } from "./InvitePreview";
 import { SaveIndicator } from "./SaveIndicator";
 import { SCREEN_NAMES, StepNav } from "./StepNav";
 import { useEventDraft } from "./useEventDraft";
+import { withPlanIntent, type PlanIntent } from "@/lib/upgrade-offers";
 
 export interface ScreenContext {
   data: BuilderData;
@@ -34,6 +35,8 @@ export interface ScreenContext {
   setBlocking(blocking: boolean): void;
   /** Server-computed: true when AI cover images are configured. */
   aiCoverEnabled: boolean;
+  /** Set when the host came from pricing with ?plan=event_pass; Review offers that checkout. */
+  planIntent?: PlanIntent;
 }
 
 export interface BuilderShellProps {
@@ -49,6 +52,8 @@ export interface BuilderShellProps {
   aiChatEnabled?: boolean;
   /** Server-computed: true when AI cover images are configured. */
   aiCoverEnabled?: boolean;
+  /** The `?plan=` the host arrived with. Kept in the draft URL so a reload still offers it. */
+  planIntent?: PlanIntent;
   screens: Record<BuilderScreen, (ctx: ScreenContext) => ReactNode>;
 }
 
@@ -84,9 +89,11 @@ export function BuilderShell({
   initialScreen = "basics",
   aiChatEnabled = false,
   aiCoverEnabled = false,
+  planIntent,
   screens,
 }: BuilderShellProps) {
-  const draft = useEventDraft({ eventId: initialEventId, initial, organizationId, templateCustomization });
+  const draftPath = useCallback((id: string) => withPlanIntent(`/events/${id}/build`, planIntent), [planIntent]);
+  const draft = useEventDraft({ eventId: initialEventId, initial, organizationId, templateCustomization, draftPath });
   const reduceMotion = useReducedMotion();
   const [screen, setScreen] = useState<BuilderScreen>(initialScreen);
   const [reached, setReached] = useState(() => BUILDER_SCREENS.indexOf(initialScreen));
@@ -138,6 +145,7 @@ export function BuilderShell({
     nameError,
     setBlocking,
     aiCoverEnabled,
+    planIntent,
   };
 
   // Next from Basics must not leave a create flow without a server draft.
@@ -165,7 +173,7 @@ export function BuilderShell({
       setSwitching(false);
       return;
     }
-    router.push(`/events/${draft.eventId}/chat`);
+    router.push(withPlanIntent(`/events/${draft.eventId}/chat`, planIntent));
   };
 
   const slide = reduceMotion ? 0 : SLIDE_DISTANCE;

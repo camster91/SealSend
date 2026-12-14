@@ -9,6 +9,7 @@ import { TIERS } from "@/lib/constants";
 import { getClientUser } from "@/lib/auth/client-auth";
 import { BetaParticipation } from "@/components/dashboard/BetaParticipation";
 import { ProviderSettingsLink } from "@/components/settings/ProviderSettings";
+import type { AccountPlanSummary } from "@/lib/billing";
 
 interface PaidEvent {
   id: string;
@@ -29,6 +30,9 @@ export default function SettingsPage() {
   const [role, setRole] = useState<string | null>(null);
   const [paidEvents, setPaidEvents] = useState<PaidEvent[]>([]);
   const [billingLoading, setBillingLoading] = useState(true);
+  const [planSummary, setPlanSummary] = useState<AccountPlanSummary | null>(null);
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [portalError, setPortalError] = useState<string | null>(null);
   const [deletionRequest, setDeletionRequest] = useState<DeletionRequest | null>(null);
   const [deletionConfirmation, setDeletionConfirmation] = useState("");
   const [privacyLoading, setPrivacyLoading] = useState(false);
@@ -59,6 +63,10 @@ export default function SettingsPage() {
       .catch(() => {
         setBillingLoading(false);
       });
+    fetch("/api/billing/plan", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : { plan: null }))
+      .then((data: { plan: AccountPlanSummary | null }) => setPlanSummary(data.plan))
+      .catch(() => setPlanSummary(null));
     fetch("/api/account/deletion", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : { request: null }))
       .then((data: { request: DeletionRequest | null }) => setDeletionRequest(data.request))
@@ -84,6 +92,23 @@ export default function SettingsPage() {
       setPrivacyLoading(false);
     }
   };
+
+  const openBillingPortal = async () => {
+    setPortalLoading(true);
+    setPortalError(null);
+    try {
+      const response = await fetch("/api/billing/portal", { method: "POST" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.url) throw new Error(data.error || "Unable to open billing");
+      window.location.href = data.url;
+    } catch (error) {
+      setPortalError(error instanceof Error ? error.message : "Unable to open billing");
+      setPortalLoading(false);
+    }
+  };
+
+  const formatPlanDate = (value: string) =>
+    new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -279,6 +304,37 @@ export default function SettingsPage() {
             <CardTitle>Billing</CardTitle>
           </CardHeader>
           <CardContent>
+            {planSummary && (
+              <div className="mb-4 space-y-2 border-b border-gray-200 pb-4">
+                <p className="text-sm font-medium text-gray-900">Your plan</p>
+                <p className="text-sm text-gray-700">
+                  <span className="font-semibold">{planSummary.label}</span>
+                  {planSummary.plan === "beta" && " · All features unlocked during the beta."}
+                </p>
+                {planSummary.status === "past_due" ? (
+                  <p className="text-sm text-red-700">Your last payment didn&apos;t go through. Update your card in Manage billing to keep Pro.</p>
+                ) : planSummary.periodEnd ? (
+                  <p className="text-sm text-muted-foreground">
+                    {planSummary.cancelAtPeriodEnd ? "Ends on " : "Renews on "}
+                    {formatPlanDate(planSummary.periodEnd)}
+                  </p>
+                ) : null}
+                {planSummary.canManageBilling && (
+                  <>
+                    <p className="text-sm text-muted-foreground">Cancel, change your card or get invoices.</p>
+                    <button
+                      type="button"
+                      onClick={openBillingPortal}
+                      disabled={portalLoading}
+                      className="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50"
+                    >
+                      {portalLoading ? "Opening..." : "Manage billing"}
+                    </button>
+                  </>
+                )}
+                {portalError && <p role="alert" className="text-sm text-red-700">{portalError}</p>}
+              </div>
+            )}
             {billingLoading ? (
               <p className="text-sm text-muted-foreground">Loading...</p>
             ) : paidEvents.length === 0 ? (
@@ -349,7 +405,7 @@ export default function SettingsPage() {
                 </div>
               ) : (
                 <div className="mt-2 space-y-3">
-                  <p className="text-sm text-gray-700">Deletion has a seven-day cooling-off period. Active subscriptions must be cancelled first. Download an export before continuing.</p>
+                  <p className="text-sm text-gray-700">Deletion has a seven-day cooling-off period. Cancel SealSend Pro first with Manage billing above; you can delete once the plan has ended. Download an export before continuing.</p>
                   <Input id="account-deletion-confirmation" label={'Type "DELETE" to confirm'} value={deletionConfirmation} onChange={(event) => setDeletionConfirmation(event.target.value)} autoComplete="off" />
                   <button type="button" disabled={privacyLoading || deletionConfirmation !== "DELETE"} onClick={() => updateDeletion("POST")} className="min-h-11 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50">
                     Schedule account deletion

@@ -73,6 +73,8 @@ export interface Event {
   max_guests_per_rsvp: number;
   auto_reminders: boolean;
   payment_id: string | null;
+  /** Guest limit kept from the free beta (see migrations/2026-12-12-keep-beta-guest-limit.sql). */
+  beta_guest_limit?: number | null;
   created_at: string;
   updated_at: string;
 }

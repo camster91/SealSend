@@ -5,6 +5,7 @@ import { abortCode, guard, type Statement } from "@/lib/db/sqlite-dialect";
 import { guestSchema } from "@/lib/validations";
 import { getEffectiveEventLimits, type EventTier } from "@/lib/entitlements";
 import { getUserTier } from "@/lib/subscription";
+import { guestLimitError } from "@/lib/upgrade-offers";
 import { recordActivationEventSafely } from "@/lib/analytics/activation-events";
 import { validateAndFormatPhone } from "@/lib/phone-validation";
 import type { CountryCode } from "libphonenumber-js";
@@ -122,8 +123,8 @@ export async function POST(
     if (auth.error) return auth.error;
 
     // Verify ownership
-    const event = await queryOne<{ id: string; user_id: string; tier: string }>(
-      'SELECT id, user_id, tier FROM events WHERE id = $1',
+    const event = await queryOne<{ id: string; user_id: string; tier: string; beta_guest_limit: number | null }>(
+      'SELECT id, user_id, tier, beta_guest_limit FROM events WHERE id = $1',
       [eventId]
     );
 
@@ -133,9 +134,9 @@ export async function POST(
       getUserTier(event.user_id),
       queryOne<{ count: number }>('SELECT COUNT(*) AS count FROM guests WHERE event_id = $1', [eventId]),
     ]);
-    const guestLimit = getEffectiveEventLimits(accountPlan, event.tier as EventTier).guests;
+    const guestLimit = getEffectiveEventLimits(accountPlan, event.tier as EventTier, event.beta_guest_limit).guests;
     if (Number(countRow?.count ?? 0) >= guestLimit) {
-      return NextResponse.json({ error: `This event is limited to ${guestLimit} guests.` }, { status: 403 });
+      return NextResponse.json(guestLimitError(accountPlan, event.tier, guestLimit), { status: 403 });
     }
 
     const parsed = guestSchema.safeParse(body);
@@ -203,7 +204,7 @@ export async function POST(
     } catch (error) {
       const code = abortCode(error);
       if (code === "guest_limit") {
-        return NextResponse.json({ error: `This event is limited to ${guestLimit} guests.` }, { status: 403 });
+        return NextResponse.json(guestLimitError(accountPlan, event.tier, guestLimit), { status: 403 });
       }
       if (code === "duplicate_email") {
         return NextResponse.json({ error: "A guest with this email is already on the list." }, { status: 409 });

@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { EVENT_PASS, SMS_TOP_UP } from "@/lib/constants";
+import { automaticTaxCheckoutParams } from "@/lib/billing";
 
 let stripeInstance: Stripe | null = null;
 
@@ -50,6 +51,7 @@ export async function createCheckoutSession({
       description: `${EVENT_PASS.name} for "${eventTitle}"`,
     },
     allow_promotion_codes: true,
+    ...automaticTaxCheckoutParams(),
   });
 
   if (!session.url) {
@@ -90,6 +92,7 @@ export async function createSmsTopUpCheckoutSession({
     success_url: `${siteUrl}/events/${eventId}?sms_top_up=true`,
     cancel_url: `${siteUrl}/events/${eventId}`,
     payment_intent_data: { metadata, description: `SMS top-up for "${eventTitle}"` },
+    ...automaticTaxCheckoutParams(),
   });
 
   if (!session.url) {

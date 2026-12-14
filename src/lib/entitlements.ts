@@ -89,19 +89,33 @@ export function canCreateEvent(accountPlan: AccountPlan, existingEventCount: num
   return isAnnualPro(accountPlan) || existingEventCount < 1;
 }
 
+/** Guest limit every account gets while the controlled beta runs. */
+export const BETA_GUEST_LIMIT = 100;
+
+/**
+ * `betaGuestLimit` is `events.beta_guest_limit`: events made during the beta
+ * keep that many guests after the beta ends, so turning BETA_MODE off never
+ * shrinks an event someone is already running.
+ */
 export function getEffectiveEventLimits(
   accountPlan: AccountPlan,
   eventTier: EventTier,
+  betaGuestLimit?: number | null,
 ): EventLimits {
   if (isAnnualPro(accountPlan)) {
     return { guests: 2_500, responses: 2_500 };
   }
 
   if (isControlledBeta(accountPlan)) {
-    return { guests: 100, responses: 100 };
+    return { guests: BETA_GUEST_LIMIT, responses: BETA_GUEST_LIMIT };
   }
 
-  return EVENT_LIMITS[eventTier] ?? EVENT_LIMITS.free;
+  const limits = EVENT_LIMITS[eventTier] ?? EVENT_LIMITS.free;
+  const kept = typeof betaGuestLimit === "number" && betaGuestLimit > 0 ? betaGuestLimit : 0;
+  return {
+    guests: Math.max(limits.guests, kept),
+    responses: Math.max(limits.responses, kept),
+  };
 }
 
 export function canUseFeature(
