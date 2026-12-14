@@ -8,6 +8,12 @@ import { getTwilioClient, getTwilioSendOptions, isTwilioConfigured } from '@/lib
 import { sendCodeSchema } from '@/lib/validations';
 import { assertApprovedRecipient, isApprovedRecipient } from '@/lib/communications-safety';
 import { hashAuthCode } from '@/lib/auth/code-hash';
+import { isSmsCountryAllowed, SMS_SIGN_IN_COUNTRY_MESSAGE } from '@/lib/sms-country';
+
+// Sign-in text codes: at most 3 per IP per 10 minutes and 60 an hour across everyone.
+// (Not exported: a route file may only export its handlers.)
+const SMS_CODES_PER_IP = 3;
+const SMS_CODES_GLOBAL_PER_HOUR = 60;
 
 export async function POST(request: NextRequest) {
   try {
@@ -40,6 +46,18 @@ export async function POST(request: NextRequest) {
 
     const { method, email, phone, eventId } = parsed.data;
 
+    // Text codes cost money and are the target of SMS pumping, so they get a tighter
+    // per-IP limit on top of the one above: 3 per 10 minutes instead of 5.
+    if (method === 'phone') {
+      const { success: smsIpLimitOk } = await rateLimit(`send-code-sms:${ip}`, { max: SMS_CODES_PER_IP, windowSeconds: 600 });
+      if (!smsIpLimitOk) {
+        return NextResponse.json(
+          { error: 'Too many requests. Please wait a few minutes before trying again.' },
+          { status: 429 }
+        );
+      }
+    }
+
     // SMS is off whenever Twilio isn't configured; say so instead of failing at send time.
     if (method === 'phone' && !isTwilioConfigured()) {
       return NextResponse.json(
@@ -66,6 +84,9 @@ export async function POST(request: NextRequest) {
         );
       }
       formattedPhone = phoneValidation.formatted ?? null;
+      if (!formattedPhone || !isSmsCountryAllowed(formattedPhone)) {
+        return NextResponse.json({ error: SMS_SIGN_IN_COUNTRY_MESSAGE }, { status: 400 });
+      }
     }
 
     const recipientKey = method === 'email' ? email!.toLowerCase() : formattedPhone!;
@@ -81,7 +102,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Longer caps so the form can't be used to flood one inbox or run up sending
-    // costs from many IP addresses: 10 codes a day per address, 200 an hour overall.
+    // costs from many IP addresses: 10 codes a day per address, and an hourly cap
+    // overall (200 emails, 60 texts).
     const { success: recipientDailyOk } = await rateLimit(`send-code-recipient-day:${recipientKey}`, {
       max: 10,
       windowSeconds: 86_400,
@@ -93,10 +115,13 @@ export async function POST(request: NextRequest) {
       );
     }
     const { success: globalLimitOk } = await rateLimit(`send-code-global:${method}`, {
-      max: 200,
+      max: method === 'phone' ? SMS_CODES_GLOBAL_PER_HOUR : 200,
       windowSeconds: 3_600,
     });
     if (!globalLimitOk) {
+      if (method === 'phone') {
+        console.warn(`[sms-cap] Sign-in text codes hit the global cap of ${SMS_CODES_GLOBAL_PER_HOUR} an hour; refusing until it clears.`);
+      }
       return NextResponse.json(
         { error: 'We are sending a lot of codes right now. Please try again in a few minutes.' },
         { status: 429 }
@@ -186,7 +211,7 @@ export async function POST(request: NextRequest) {
         assertApprovedRecipient(formattedPhone);
         const twilioClient = getTwilioClient();
         await twilioClient.messages.create({
-          body: `Your Seal and Send ${role === 'admin' ? 'login' : 'guest'} access code: ${code}. This code expires in 15 minutes.`,
+          body: `Your SealSend ${role === 'admin' ? 'login' : 'guest'} access code: ${code}. This code expires in 15 minutes.`,
           to: formattedPhone,
           ...getTwilioSendOptions(),
         });
@@ -225,11 +250,11 @@ function generateEmailTemplate(code: string, role: 'admin' | 'guest', eventId?: 
     <tr>
       <td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-          <tr><td style="height:4px;background:linear-gradient(to right,#7c3aed,#ec4899,#3b82f6);border-radius:16px 16px 0 0;"></td></tr>
+          <tr><td bgcolor="#7c3aed" style="height:4px;background-color:#7c3aed;background:linear-gradient(to right,#7c3aed,#ec4899,#3b82f6);border-radius:16px 16px 0 0;"></td></tr>
         </table>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:0 0 16px 16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
           <tr>
-            <td style="background:linear-gradient(135deg,#7c3aed 0%,#6366f1 50%,#3b82f6 100%);padding:40px 32px;text-align:center;">
+            <td bgcolor="#7c3aed" style="background-color:#7c3aed;background:linear-gradient(135deg,#7c3aed 0%,#6366f1 50%,#3b82f6 100%);padding:40px 32px;text-align:center;">
               <h1 style="margin:0;color:#ffffff;font-size:24px;font-weight:700;">
                 ${isAdmin ? 'Login Code' : 'Guest Access Code'}
               </h1>
@@ -266,7 +291,7 @@ function generateEmailTemplate(code: string, role: 'admin' | 'guest', eventId?: 
           </tr>
           <tr>
             <td style="padding:24px 24px 12px;" align="center">
-              <a href="${loginUrl}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6366f1);color:#ffffff;text-decoration:none;padding:14px 40px;border-radius:12px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(99,102,241,0.35);">
+              <a href="${loginUrl}" style="display:inline-block;background-color:#7c3aed;background:linear-gradient(135deg,#7c3aed,#6366f1);color:#ffffff;text-decoration:none;padding:14px 40px;border-radius:12px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(99,102,241,0.35);">
                 ${isAdmin ? 'Go to Login' : 'Access Event'}
               </a>
             </td>
@@ -277,7 +302,7 @@ function generateEmailTemplate(code: string, role: 'admin' | 'guest', eventId?: 
                 <tr>
                   <td style="padding:14px 16px;">
                     <p style="margin:0;font-size:13px;color:#854d0e;line-height:1.5;">
-                      <strong>Security tip:</strong> Never share this code with anyone. Seal and Send will never ask for your code via phone or chat.
+                      <strong>Security tip:</strong> Never share this code with anyone. SealSend will never ask for your code via phone or chat.
                     </p>
                   </td>
                 </tr>

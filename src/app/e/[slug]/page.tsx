@@ -20,9 +20,11 @@ import { getEventBranding, mergeBrandIntoCustomization } from "@/lib/brands";
 import { getCurrentUser } from "@/lib/auth/session";
 import { attendingPeopleSql } from "@/lib/event-stats";
 import type { Metadata } from "next";
+import { eventOgImages } from "@/lib/metadata";
 import { eventFontFamily } from '@/lib/event-font';
 import { listVisibleSubEvents } from "@/lib/sub-events";
 import { SubEventsSection } from "@/components/public-event/SubEventsSection";
+import { eventHasEnded } from "@/lib/rsvp-form";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -31,8 +33,8 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const event = await queryOne<{ title: string; description: string | null; design_url: string | null }>(
-    'SELECT title, description, design_url FROM events WHERE slug = $1 AND status = $2',
+  const event = await queryOne<{ title: string; description: string | null; design_url: string | null; design_type: string | null }>(
+    'SELECT title, description, design_url, design_type FROM events WHERE slug = $1 AND status = $2',
     [slug, 'published']
   );
 
@@ -44,7 +46,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: {
       title: event.title,
       description: event.description || `RSVP to ${event.title}`,
-      images: event.design_url ? [event.design_url] : [],
+      images: eventOgImages(event.design_url, event.design_type),
     },
   };
 }
@@ -153,6 +155,12 @@ export default async function PublicEventPage({ params, searchParams }: Props) {
             </AnimatedSection>
 
             <AnimatedSection className="rounded-xl border border-border bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-8 lg:col-span-2 lg:row-span-2">
+              {eventHasEnded(event) ? (
+                <section aria-label="RSVP closed">
+                  <h2 className="text-xl font-semibold">This event has ended</h2>
+                  <p className="mt-2 text-sm text-muted-foreground">Replies are closed.</p>
+                </section>
+              ) : (
                 <RSVPForm
                   eventSlug={slug}
                   fields={rsvpFields || []}
@@ -165,7 +173,9 @@ export default async function PublicEventPage({ params, searchParams }: Props) {
                   inviteGuestId={inviteGuest?.id}
                   inviteGuestName={inviteGuest?.name}
                   inviteGuestEmail={inviteGuest?.email}
+                  showMakeYourOwn={showBadge}
                 />
+              )}
             </AnimatedSection>
 
             <div className="space-y-6 lg:col-span-3">

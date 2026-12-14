@@ -266,6 +266,7 @@ CREATE TABLE IF NOT EXISTS guests (
   magic_token_expires_at TIMESTAMP_TEXT,
   phone_invalid_at TIMESTAMP_TEXT,
   reminder_sent_at TIMESTAMP_TEXT,
+  reminder_attempts INTEGER,
   checked_in_at TIMESTAMP_TEXT,
   checked_in_by TEXT,
   tags JSON_TEXT DEFAULT '[]',

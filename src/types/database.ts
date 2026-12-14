@@ -12,7 +12,7 @@ export type RSVPFieldType =
   | "phone"
   | "textarea";
 export type RSVPStatus = "attending" | "not_attending" | "maybe" | "pending";
-export type InviteStatus = "not_sent" | "sent" | "failed";
+export type InviteStatus = "not_sent" | "pending" | "sent" | "accepted" | "failed";
 
 export interface RegistryLink {
   label: string;
