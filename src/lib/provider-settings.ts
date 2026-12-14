@@ -1,17 +1,18 @@
 /**
- * Email (Mailgun) and SMS (Twilio) keys that the platform owner enters on
- * Settings > Email and SMS, instead of as Cloudflare secrets.
+ * Email (Mailgun), SMS (Twilio) and payment (Stripe) keys that the platform
+ * owner enters on Settings > Email, SMS and payments, instead of as Cloudflare
+ * secrets.
  *
  * Values are stored encrypted (AES-GCM, key derived from SESSION_SECRET) in the
  * platform_settings table. The Worker loads them into process.env before each
  * request (at most every 30 seconds per isolate), so mailgun.ts, email.ts and
- * twilio.ts keep reading process.env as before. A value saved here wins over a
+ * twilio.ts and stripe.ts keep reading process.env as before. A value saved here wins over a
  * Cloudflare secret of the same name; clearing it falls back to that secret.
  *
  * This module is imported by worker/index.ts, so it must not use "@/" imports.
  */
 
-export type ProviderName = "mailgun" | "twilio";
+export type ProviderName = "mailgun" | "twilio" | "stripe";
 
 export interface ProviderSettingField {
   key: string;
@@ -30,6 +31,9 @@ export const PROVIDER_SETTING_FIELDS: readonly ProviderSettingField[] = [
   { key: "TWILIO_AUTH_TOKEN", label: "Twilio Auth Token", provider: "twilio", secret: true },
   { key: "TWILIO_FROM_NUMBER", label: "Twilio phone number", provider: "twilio", secret: false, hint: "In +1 format, for example +14165550123. Or use a Messaging Service SID." },
   { key: "TWILIO_MESSAGING_SERVICE_SID", label: "Twilio Messaging Service SID", provider: "twilio", secret: false, hint: "Optional. Starts with MG." },
+  { key: "STRIPE_SECRET_KEY", label: "Stripe secret key", provider: "stripe", secret: true, hint: "Stripe > Developers > API keys. Starts with sk_test_ or sk_live_." },
+  { key: "STRIPE_WEBHOOK_SECRET", label: "Stripe webhook signing secret", provider: "stripe", secret: true, hint: "Starts with whsec_. From the webhook for https://sealsend.app/api/webhooks/stripe." },
+  { key: "STRIPE_PRO_YEARLY_PRICE_ID", label: "SealSend Pro yearly price ID", provider: "stripe", secret: false, hint: "Starts with price_. The $124.99 USD yearly price. Needed only to sell Pro." },
 ];
 
 export const PROVIDER_SETTING_KEYS: readonly string[] = PROVIDER_SETTING_FIELDS.map((field) => field.key);
@@ -129,6 +133,12 @@ function checkFormat(key: string, value: string): string | null {
       return /^MG[0-9a-f]{32}$/i.test(value) ? null : "The Messaging Service SID starts with MG and has 34 characters.";
     case "TWILIO_FROM_NUMBER":
       return /^\+[1-9]\d{6,14}$/.test(value) ? null : "The Twilio phone number must be in +1 format, like +14165550123.";
+    case "STRIPE_SECRET_KEY":
+      return /^sk_(test|live)_[A-Za-z0-9]+$/.test(value) ? null : "The Stripe secret key starts with sk_test_ or sk_live_.";
+    case "STRIPE_WEBHOOK_SECRET":
+      return /^whsec_[A-Za-z0-9]+$/.test(value) ? null : "The webhook signing secret starts with whsec_.";
+    case "STRIPE_PRO_YEARLY_PRICE_ID":
+      return /^price_[A-Za-z0-9]+$/.test(value) ? null : "The price ID starts with price_.";
     default:
       return null;
   }
@@ -141,6 +151,12 @@ function groupError(provider: ProviderName, next: SettingsMap): string | null {
     const count = keys.filter(has).length;
     // A from address alone would switch email to the Cloudflare binding, so Mailgun is all or nothing.
     return count === 0 || count === keys.length ? null : "Mailgun needs all three: API key, sending domain and from address.";
+  }
+  if (provider === "stripe") {
+    // Without the webhook secret a payment would go through but never unlock anything.
+    const any = PROVIDER_SETTING_FIELDS.some((field) => field.provider === "stripe" && has(field.key));
+    if (!any) return null;
+    return has("STRIPE_SECRET_KEY") && has("STRIPE_WEBHOOK_SECRET") ? null : "Stripe needs the secret key and the webhook signing secret.";
   }
   const any = PROVIDER_SETTING_FIELDS.some((field) => field.provider === "twilio" && has(field.key));
   if (!any) return null;
@@ -177,7 +193,7 @@ export function planSettingsUpdate(current: SettingsMap, values: Record<string, 
   const next: SettingsMap = { ...current, ...upserts };
   for (const key of deletes) delete next[key];
 
-  for (const provider of ["mailgun", "twilio"] as const) {
+  for (const provider of ["mailgun", "twilio", "stripe"] as const) {
     const error = groupError(provider, next);
     if (error) throw new Error(error);
   }

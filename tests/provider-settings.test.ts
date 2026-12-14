@@ -11,6 +11,7 @@ import {
   resetProviderSettingsState,
   settingSource,
 } from "../src/lib/provider-settings";
+import { paymentsStatus } from "../src/lib/payments-status";
 
 const SECRET = "test-session-secret-0123456789abcdef";
 const MAILGUN = { MAILGUN_API_KEY: "key-1234567890abcdef", MAILGUN_DOMAIN: "mg.example.com", FROM_EMAIL: "SealSend <hello@example.com>" };
@@ -35,7 +36,7 @@ test("Mailgun and Twilio must be saved complete, and formats are checked", () =>
   assert.throws(() => planSettingsUpdate({}, { ...MAILGUN, MAILGUN_DOMAIN: "not a domain" }), /domain/);
   assert.throws(() => planSettingsUpdate({}, { ...TWILIO, TWILIO_FROM_NUMBER: "416-555-0123" }), /\+1 format/);
   assert.throws(() => planSettingsUpdate({}, { TWILIO_ACCOUNT_SID: TWILIO.TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN: "x" }), /phone number or a Messaging Service/);
-  assert.throws(() => planSettingsUpdate({}, { STRIPE_SECRET_KEY: "sk_live" }), /Unknown setting/);
+  assert.throws(() => planSettingsUpdate({}, { OPENAI_API_KEY: "sk-abc" }), /Unknown setting/);
 
   const plan = planSettingsUpdate({}, { ...MAILGUN, ...TWILIO });
   assert.deepEqual(Object.keys(plan.upserts).sort(), [...Object.keys(MAILGUN), ...Object.keys(TWILIO)].sort());
@@ -48,6 +49,32 @@ test("Mailgun and Twilio must be saved complete, and formats are checked", () =>
   const cleared = planSettingsUpdate(plan.next, {}, Object.keys(MAILGUN));
   assert.deepEqual(cleared.deletes.sort(), Object.keys(MAILGUN).sort());
   assert.equal(cleared.next.MAILGUN_API_KEY, undefined);
+});
+
+test("Stripe keys are checked and saved as a pair", () => {
+  const STRIPE = { STRIPE_SECRET_KEY: "sk_test_abc123", STRIPE_WEBHOOK_SECRET: "whsec_abc123" };
+  assert.throws(() => planSettingsUpdate({}, { STRIPE_SECRET_KEY: "sk_test_abc123" }), /webhook signing secret/);
+  assert.throws(() => planSettingsUpdate({}, { STRIPE_PRO_YEARLY_PRICE_ID: "price_abc" }), /secret key and the webhook/);
+  assert.throws(() => planSettingsUpdate({}, { ...STRIPE, STRIPE_SECRET_KEY: "pk_test_abc123" }), /sk_test_ or sk_live_/);
+  assert.throws(() => planSettingsUpdate({}, { ...STRIPE, STRIPE_WEBHOOK_SECRET: "abc" }), /whsec_/);
+  assert.throws(() => planSettingsUpdate({}, { ...STRIPE, STRIPE_PRO_YEARLY_PRICE_ID: "prod_abc" }), /price_/);
+
+  const plan = planSettingsUpdate({}, { ...STRIPE, STRIPE_PRO_YEARLY_PRICE_ID: "price_abc" });
+  assert.deepEqual(Object.keys(plan.upserts).sort(), ["STRIPE_PRO_YEARLY_PRICE_ID", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"]);
+  // The price ID is optional, so it can be removed on its own.
+  assert.deepEqual(planSettingsUpdate(plan.next, {}, ["STRIPE_PRO_YEARLY_PRICE_ID"]).deletes, ["STRIPE_PRO_YEARLY_PRICE_ID"]);
+  assert.throws(() => planSettingsUpdate(plan.next, {}, ["STRIPE_WEBHOOK_SECRET"]), /secret key and the webhook/);
+  assert.equal(previewSetting(STRIPE.STRIPE_SECRET_KEY, true), "•••• c123");
+});
+
+test("the payments status says plainly why nobody is charged", () => {
+  const keys = { keysSet: true, mode: "test" as const, keyUsable: true, beta: false };
+  assert.deepEqual(paymentsStatus({ ...keys, keysSet: false, keyUsable: false }), { on: false, text: "Off: add the secret key and webhook signing secret to turn it on." });
+  assert.equal(paymentsStatus({ ...keys, mode: "live", keyUsable: false, beta: true }).on, false);
+  assert.match(paymentsStatus({ ...keys, mode: "live", keyUsable: false }).text, /test-only/);
+  assert.match(paymentsStatus({ ...keys, beta: true }).text, /in beta/);
+  assert.deepEqual(paymentsStatus(keys), { on: true, text: "On in test mode: checkouts work, but no real money is taken." });
+  assert.deepEqual(paymentsStatus({ ...keys, mode: "live" }), { on: true, text: "On: SealSend can take payments." });
 });
 
 test("saved keys override Cloudflare secrets in process.env and clearing falls back to them", () => {
@@ -94,6 +121,8 @@ test("only the platform owner can reach the settings routes, and the Worker load
   }
   const worker = await readFile("worker/index.ts", "utf8");
   assert.equal((worker.match(/await loadProviderSettings\(env\)/g) ?? []).length, 2, "fetch and scheduled both load settings");
+  const stripe = await readFile("src/lib/stripe.ts", "utf8");
+  assert.match(stripe, /stripeInstanceKey !== key/, "a key saved on the settings page replaces the old Stripe client");
   const schema = await readFile("src/lib/db/schema.sql", "utf8");
   assert.match(schema, /CREATE TABLE IF NOT EXISTS platform_settings/);
   assert.match(schema, /is_platform_owner INTEGER NOT NULL DEFAULT 0/);
