@@ -38,7 +38,15 @@ test("reminder targeting: cron mode skips only decliners, still needs an invitat
   assert.equal(isReminderTarget(sent, "not_attending", { includeReplied: true }), false);
   assert.equal(isReminderTarget(sent, "attending", { includeReplied: true }), true);
   assert.equal(isReminderTarget(sent, null, { includeReplied: true }), true);
-  assert.match(REMINDER_TARGET_SQL, /invite_status = 'sent'/);
+  assert.match(REMINDER_TARGET_SQL, /invite_status IN \('sent', 'accepted'\)/);
+});
+
+test("reminder targeting: a guest who opened their invite link (accepted) still gets reminders", () => {
+  const accepted = { invite_status: "accepted", reminder_sent_at: null };
+  assert.equal(isReminderTarget(accepted, null), true);
+  assert.equal(isReminderTarget(accepted, "attending", { includeReplied: true }), true);
+  assert.equal(isReminderTarget(accepted, "not_attending", { includeReplied: true }), false);
+  assert.equal(isReminderTarget({ ...accepted, reminder_sent_at: new Date() }, null), false);
 });
 
 test("routes wire the confirmation and targeting rule", async () => {
@@ -57,7 +65,8 @@ test("routes wire the confirmation and targeting rule", async () => {
   const reminders = await read("src/app/api/events/[eventId]/send-reminders/route.ts");
   assert.match(reminders, /isReminderTarget|REMINDER_TARGET_SQL/);
   const cron = await read("src/app/api/cron/send-reminders/route.ts");
-  assert.match(cron, /REMINDER_TARGET_SQL|invite_status = 'sent'/);
+  assert.match(cron, /REMINDER_TARGET_SQL/);
+  assert.match(reminders, /invite_status IN \('sent', 'accepted'\) AND g\.reminder_sent_at IS NULL/);
   const modal = await read("src/components/dashboard/SendAnnouncementModal.tsx");
   assert.match(modal, /contactConfirmed: true/);
   const page = await read("src/app/(dashboard)/events/[eventId]/guests/page.tsx");

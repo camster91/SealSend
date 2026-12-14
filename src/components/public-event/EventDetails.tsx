@@ -4,6 +4,7 @@ import { isDefaultInvitationCopy } from "@/lib/invitation-defaults";
 import { AddToCalendar } from "@/components/public-event/AddToCalendar";
 import { sanitizeUrl } from "@/lib/sanitize";
 import { eventDisplayFontFamily } from "@/lib/event-font";
+import { eventHasEnded } from "@/lib/rsvp-form";
 import type { Event } from "@/types/database";
 
 interface EventDetailsProps {
@@ -96,7 +97,7 @@ export function EventDetails({ event, showTitle = true }: EventDetailsProps) {
         )}
 
         {event.customization.showCountdown && event.event_date && (
-          <CountdownDisplay eventDate={event.event_date} />
+          <CountdownDisplay eventDate={event.event_date} eventEndDate={event.event_end_date} />
         )}
       </div>
 
@@ -133,10 +134,19 @@ export function EventDetails({ event, showTitle = true }: EventDetailsProps) {
   );
 }
 
-function CountdownDisplay({ eventDate }: { eventDate: string }) {
+function CountdownDisplay({ eventDate, eventEndDate }: { eventDate: string; eventEndDate?: string | null }) {
   const now = new Date();
   const target = new Date(eventDate);
   const diff = target.getTime() - now.getTime();
+
+  if (eventHasEnded({ event_date: eventDate, event_end_date: eventEndDate }, now)) {
+    return (
+      <div className="flex items-center gap-3 text-sm">
+        <Clock className="h-5 w-5 text-neutral-500" />
+        <p className="font-medium text-neutral-700">This event has ended</p>
+      </div>
+    );
+  }
 
   if (diff <= 0) {
     return (
@@ -154,9 +164,13 @@ function CountdownDisplay({ eventDate }: { eventDate: string }) {
     <div className="flex items-center gap-3 text-sm">
       <Clock className="h-5 w-5 text-brand-600" />
       <p className="font-medium">
-        {days > 0 ? `${days} days and ` : ""}
-        {hours} hours until event
+        {countdownText(days, hours)}
       </p>
     </div>
   );
+}
+
+export function countdownText(days: number, hours: number): string {
+  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  return `${days > 0 ? `${plural(days, "day")} and ` : ""}${plural(hours, "hour")} until event`;
 }

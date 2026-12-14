@@ -10,7 +10,7 @@ import type { RSVPField, PlusOneData, RSVPResponse } from "@/types/database";
 import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { normalizeRsvpFields, perPersonRsvpFields, validatePlusOneAnswers, validateRsvpResponseData } from "@/lib/rsvp-fields";
-import { rsvpSubmission, showsField, withAttendanceQuestion } from "@/lib/rsvp-form";
+import { keptPlusOneIndexes, rsvpSubmission, showsField, withAttendanceQuestion } from "@/lib/rsvp-form";
 import { MakeYourOwnInvite } from "@/components/public-event/MakeYourOwnInvite";
 
 type RsvpFormValue = string | string[];
@@ -130,6 +130,8 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
   const perPersonFields = useMemo(() => perPersonRsvpFields(enabledFields), [enabledFields]);
   const attendanceQuestion = enabledFields.find((f) => f.field_type === "attendance");
   const currentStatus = scalarValue(formData[attendanceQuestion?.field_name ?? ""]);
+  // No spots left: new guests can still say no or maybe. A guest already coming keeps their place.
+  const eventFull = availableSpots === 0 && savedResponse?.status !== "attending";
 
   function updateField(name: string, value: RsvpFormValue) {
     if (name === attendanceQuestion?.field_name) setError(null);
@@ -225,7 +227,11 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
         savedResponse?.plus_ones_data,
       );
       if (!plusOneValidation.valid) {
-        setCustomFieldErrors(plusOneValidation.errors);
+        // Errors are numbered by sent guest; point each back at its card.
+        const cardIndexes = keptPlusOneIndexes(plusOnes);
+        setCustomFieldErrors(Object.fromEntries(Object.entries(plusOneValidation.errors).map(([key, message]) => [
+          key.replace(/^plus_ones\.(\d+)\./, (_, i: string) => `plus_ones.${cardIndexes[Number(i)]}.`), message,
+        ])));
         setError(Object.values(plusOneValidation.errors)[0] || "Please complete the required fields for each guest.");
         setSubmitting(false);
         return;
@@ -286,10 +292,11 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                     <button
                       key={opt}
                       type="button"
+                      disabled={eventFull && opt === "attending"}
                       aria-pressed={formData[field.field_name] === opt}
                       onClick={() => updateField(field.field_name, opt)}
                       className={cn(
-                        "min-h-12 border px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2",
+                        "min-h-12 border px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
                         formData[field.field_name] === opt
                           ? "text-white"
                           : "border-neutral-500 bg-white hover:bg-neutral-50"
@@ -323,6 +330,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                 value={scalarValue(formData[field.field_name])}
                 onChange={(e) => updateField(field.field_name, e.target.value)}
                 required={field.is_required}
+                error={customFieldErrors[field.field_name]}
                 autoComplete="email"
               />
             );
@@ -357,6 +365,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                   value={scalarValue(formData[field.field_name])}
                   onChange={(e) => updateField(field.field_name, e.target.value)}
                   required={field.is_required}
+                  error={customFieldErrors[field.field_name]}
                 />
                 {isHeadcount && availableSpots !== null && (
                   <p className="mt-1 text-xs text-gray-500">
@@ -386,6 +395,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                   value={selectedValue}
                   onChange={(e) => updateField(field.field_name, e.target.value)}
                   required={field.is_required}
+                  error={customFieldErrors[field.field_name]}
                 />
               );
             }
@@ -433,6 +443,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                 value={typeof formData[field.field_name] === "string" ? formData[field.field_name] : ""}
                 onChange={(e) => updateField(field.field_name, e.target.value)}
                 required={field.is_required}
+                error={customFieldErrors[field.field_name]}
               />
             );
           case "text":
@@ -456,6 +467,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                 value={typeof formData[field.field_name] === "string" ? formData[field.field_name] : ""}
                 onChange={(e) => updateField(field.field_name, e.target.value)}
                 required={field.is_required}
+                error={customFieldErrors[field.field_name]}
               />
             ) : (
               <Input
@@ -466,6 +478,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                 value={typeof formData[field.field_name] === "string" ? formData[field.field_name] : ""}
                 onChange={(e) => updateField(field.field_name, e.target.value)}
                 required={field.is_required}
+                error={customFieldErrors[field.field_name]}
               />
             );
           }
@@ -489,7 +502,11 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
         {savedResponse && <p className="mt-3 font-semibold text-green-900">
           {savedResponse.status === 'attending' ? `Attending · ${savedResponse.headcount} ${savedResponse.headcount === 1 ? 'guest' : 'guests'}` : savedResponse.status === 'not_attending' ? 'Not attending' : 'Maybe attending'}
         </p>}
-        {!inviteToken && <p className="mt-3 text-xs text-green-900">Plans changed? Open this page again on this device to update your reply.</p>}
+        <p className="mt-3 text-xs text-green-900">
+          {inviteToken
+            ? "You can change your reply any time from your invite link."
+            : "Plans changed? Open this page again on this device to update your reply."}
+        </p>
         <button
           type="button"
           onClick={() => { setSubmitted(false); setError(null); }}
@@ -527,6 +544,12 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
           </span>
         )}
       </div>
+
+      {eventFull && (
+        <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+          This event is full. You can still let the host know if you can&apos;t make it or might come.
+        </p>
+      )}
 
       {inviteGuestName && (
         <div className="rounded-lg bg-brand-50 border border-brand-100 px-4 py-2.5">
@@ -617,8 +640,8 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                             options={options.map((opt) => ({ value: opt, label: opt }))}
                             value={selectedValue}
                             onChange={(e) => updatePlusOneAnswer(index, field.field_name, e.target.value)}
+                            error={fieldError}
                           />
-                          {fieldError && <p role="alert" className="mt-1 text-xs text-accent-red">{fieldError}</p>}
                         </div>
                       );
                     }
@@ -630,7 +653,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                           : [];
                       const options = [...new Set([...(field.options || []), ...selected])];
                       return (
-                        <fieldset key={field.id} className="space-y-1.5">
+                        <fieldset key={field.id} className="space-y-1.5" aria-invalid={fieldError ? true : undefined} aria-describedby={fieldError ? `${inputId}-error` : undefined}>
                           <legend className="text-xs font-medium text-neutral-700">
                             {field.field_label}{field.is_required ? " *" : ""}
                           </legend>
@@ -656,7 +679,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                               );
                             })}
                           </div>
-                          {fieldError && <p role="alert" className="text-xs text-accent-red">{fieldError}</p>}
+                          {fieldError && <p id={`${inputId}-error`} className="text-xs text-accent-red">{fieldError}</p>}
                         </fieldset>
                       );
                     }
@@ -670,8 +693,8 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                           value={scalarValue(currentAnswer)}
                           onChange={(e) => updatePlusOneAnswer(index, field.field_name, e.target.value)}
                           className="text-sm"
+                          error={fieldError}
                         />
-                        {fieldError && <p role="alert" className="mt-1 text-xs text-accent-red">{fieldError}</p>}
                       </div>
                     );
                   })}

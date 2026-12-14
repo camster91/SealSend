@@ -111,7 +111,7 @@ export function mergeBrandIntoCustomization(
 export function smsSignature(branding: EventBranding | null): string {
   if (!branding) return DEFAULT_SMS_SIGNATURE;
   const label = branding.smsSignature || branding.name;
-  return branding.whiteLabel ? `- ${label}` : `- ${label} via Seal and Send`;
+  return branding.whiteLabel ? `- ${label}` : `- ${label} via SealSend`;
 }
 
 /** Display name for the From header; the address itself stays SealSend's verified sender. */

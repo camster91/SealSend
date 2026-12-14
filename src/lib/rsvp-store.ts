@@ -64,8 +64,10 @@ export async function saveRsvp(db: RsvpDb, eventId: string, guestId: string | nu
 }
 
 async function attemptSaveRsvp(db: RsvpDb, eventId: string, guestId: string | null, editToken: string | undefined, input: RSVPSubmissionInput, responseLimit: number | null, options: SaveRsvpOptions) {
-  const row = (await db.query<{ status: string; max_attendees: number | null; allow_plus_ones: boolean | null; max_guests_per_rsvp: number | null; deadline_passed: number | null }>(`SELECT status, max_attendees, allow_plus_ones, max_guests_per_rsvp, (rsvp_deadline <= ${SQL_NOW}) AS deadline_passed FROM events WHERE id = $1`, [eventId]))[0];
+  const row = (await db.query<{ status: string; max_attendees: number | null; allow_plus_ones: boolean | null; max_guests_per_rsvp: number | null; deadline_passed: number | null; event_ended: number | null }>(`SELECT status, max_attendees, allow_plus_ones, max_guests_per_rsvp, (rsvp_deadline <= ${SQL_NOW}) AS deadline_passed, (COALESCE(event_end_date, event_date) <= ${SQL_NOW}) AS event_ended FROM events WHERE id = $1`, [eventId]))[0];
   if (!row || row.status !== 'published') throw new RsvpError('Event not found or not published', 404);
+  // Once the event is over (its end, or its start when no end is set), replies are closed.
+  if (row.event_ended) throw new RsvpError('This event has ended. Replies are closed.');
   const event = { ...row, deadline_passed: Boolean(row.deadline_passed) };
   const previous = await findRsvp(db, eventId, guestId, editToken);
   if (!previous && event.deadline_passed) throw new RsvpError('The RSVP deadline has passed. New responses are closed.');
