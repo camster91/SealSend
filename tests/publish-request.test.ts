@@ -33,3 +33,9 @@ test("both publish buttons send the state they show", () => {
   assert.match(button, /Unpublish this event\?/);
   assert.match(button, /Guests' links will stop working until you publish again\./);
 });
+
+test("on a draft, the guest list offers Publish and send instead of a Send invites that would fail", () => {
+  const page = read("src/app/(dashboard)/events/[eventId]/guests/page.tsx");
+  assert.match(page, /hasUnsent && isDraft && \(\s*<PublishEventButton/);
+  assert.match(page, /hasUnsent && !isDraft && \(\s*<Button onClick=\{handleSendInvites\}/);
+});
