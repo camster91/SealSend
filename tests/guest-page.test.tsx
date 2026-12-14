@@ -140,3 +140,16 @@ test('a full event says so up front and only blocks Attending', () => {
   const open = renderToStaticMarkup(<RSVPForm eventSlug="garden" fields={[]} primaryColor="#1b2a4a" spotsRemaining={3} />);
   assert.doesNotMatch(open, /This event is full/);
 });
+
+test('guest copy: same reply words everywhere, SealSend name, STOP line, invite-link note', async () => {
+  const subEvents = readFileSync('src/components/public-event/SubEventsSection.tsx', 'utf8');
+  assert.match(subEvents, /"attending", label: "Attending" \},\s*\{ value: "not_attending", label: "Not Attending" \},\s*\{ value: "maybe", label: "Maybe" \}/);
+  const { buildInviteSms, buildReminderSms } = await import('../src/lib/sms-templates');
+  const invite = buildInviteSms({ guestName: 'Ana', eventTitle: 'Gala', eventDate: null, locationName: null, rsvpUrl: 'https://x' });
+  assert.match(invite, /Reply STOP to opt out\./);
+  assert.match(invite, /- Sent via SealSend$/);
+  assert.match(buildReminderSms({ guestName: 'Ana', eventTitle: 'Gala', eventDate: null, rsvpUrl: 'https://x' }), /- Sent via SealSend$/);
+  assert.match(readFileSync('src/app/api/auth/send-code/route.ts', 'utf8'), /Your SealSend \$\{role/);
+  const form = readFileSync('src/components/public-event/RSVPForm.tsx', 'utf8');
+  assert.match(form, /inviteToken\s*\?\s*"You can change your reply any time from your invite link\."/);
+});

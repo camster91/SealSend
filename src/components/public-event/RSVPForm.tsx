@@ -499,7 +499,11 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
         {savedResponse && <p className="mt-3 font-semibold text-green-900">
           {savedResponse.status === 'attending' ? `Attending · ${savedResponse.headcount} ${savedResponse.headcount === 1 ? 'guest' : 'guests'}` : savedResponse.status === 'not_attending' ? 'Not attending' : 'Maybe attending'}
         </p>}
-        {!inviteToken && <p className="mt-3 text-xs text-green-900">Plans changed? Open this page again on this device to update your reply.</p>}
+        <p className="mt-3 text-xs text-green-900">
+          {inviteToken
+            ? "You can change your reply any time from your invite link."
+            : "Plans changed? Open this page again on this device to update your reply."}
+        </p>
         <button
           type="button"
           onClick={() => { setSubmitted(false); setError(null); }}

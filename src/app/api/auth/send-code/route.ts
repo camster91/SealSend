@@ -186,7 +186,7 @@ export async function POST(request: NextRequest) {
         assertApprovedRecipient(formattedPhone);
         const twilioClient = getTwilioClient();
         await twilioClient.messages.create({
-          body: `Your Seal and Send ${role === 'admin' ? 'login' : 'guest'} access code: ${code}. This code expires in 15 minutes.`,
+          body: `Your SealSend ${role === 'admin' ? 'login' : 'guest'} access code: ${code}. This code expires in 15 minutes.`,
           to: formattedPhone,
           ...getTwilioSendOptions(),
         });
@@ -277,7 +277,7 @@ function generateEmailTemplate(code: string, role: 'admin' | 'guest', eventId?: 
                 <tr>
                   <td style="padding:14px 16px;">
                     <p style="margin:0;font-size:13px;color:#854d0e;line-height:1.5;">
-                      <strong>Security tip:</strong> Never share this code with anyone. Seal and Send will never ask for your code via phone or chat.
+                      <strong>Security tip:</strong> Never share this code with anyone. SealSend will never ask for your code via phone or chat.
                     </p>
                   </td>
                 </tr>
