@@ -38,7 +38,7 @@ test("annual Pro checkout uses the configured recurring Stripe price", () => {
   });
   assert.deepEqual(params.subscription_data?.metadata, params.metadata);
   assert.equal(params.customer_email, "host@example.com");
-  assert.equal(params.success_url, "https://sealsend.app/dashboard?upgraded=true");
+  assert.equal(params.success_url, "https://sealsend.app/dashboard?subscribed=pro");
   assert.equal(params.cancel_url, "https://sealsend.app/pricing");
 });
 

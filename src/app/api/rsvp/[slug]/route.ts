@@ -100,7 +100,7 @@ export async function POST(request: Request, { params }: Context) {
     const guestId = await resolveGuest(request, event.id, parsed.data.guest_id);
     const editToken = await resolveEditToken(request, event, parsed.data.edit_token);
     const accountPlan = await getUserTier(event.user_id);
-    const effectiveLimit = getEffectiveEventLimits(accountPlan, event.tier as EventTier).responses;
+    const effectiveLimit = getEffectiveEventLimits(accountPlan, event.tier as EventTier, event.beta_guest_limit).responses;
     const saved = await saveRsvp({ query, batch }, event.id, guestId, editToken, parsed.data, effectiveLimit, {
       // Validate against the field definitions read with saveRsvp's other reads; the guard
       // retries the save if a concurrent builder save changes them before the write.
