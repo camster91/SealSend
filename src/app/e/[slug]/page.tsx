@@ -20,6 +20,7 @@ import { getEventBranding, mergeBrandIntoCustomization } from "@/lib/brands";
 import { getCurrentUser } from "@/lib/auth/session";
 import { attendingPeopleSql } from "@/lib/event-stats";
 import type { Metadata } from "next";
+import { eventOgImages } from "@/lib/metadata";
 import { eventFontFamily } from '@/lib/event-font';
 import { listVisibleSubEvents } from "@/lib/sub-events";
 import { SubEventsSection } from "@/components/public-event/SubEventsSection";
@@ -32,8 +33,8 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const event = await queryOne<{ title: string; description: string | null; design_url: string | null }>(
-    'SELECT title, description, design_url FROM events WHERE slug = $1 AND status = $2',
+  const event = await queryOne<{ title: string; description: string | null; design_url: string | null; design_type: string | null }>(
+    'SELECT title, description, design_url, design_type FROM events WHERE slug = $1 AND status = $2',
     [slug, 'published']
   );
 
@@ -45,7 +46,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: {
       title: event.title,
       description: event.description || `RSVP to ${event.title}`,
-      images: event.design_url ? [event.design_url] : [],
+      images: eventOgImages(event.design_url, event.design_type),
     },
   };
 }

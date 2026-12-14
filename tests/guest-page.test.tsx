@@ -153,3 +153,14 @@ test('guest copy: same reply words everywhere, SealSend name, STOP line, invite-
   const form = readFileSync('src/components/public-event/RSVPForm.tsx', 'utf8');
   assert.match(form, /inviteToken\s*\?\s*"You can change your reply any time from your invite link\."/);
 });
+
+test('event share image never uses a video or PDF and falls back to the site card', async () => {
+  const { eventOgImages, OG_IMAGE } = await import('../src/lib/metadata');
+  assert.deepEqual(eventOgImages('https://cdn.example.com/card.jpg', 'image'), ['https://cdn.example.com/card.jpg']);
+  assert.deepEqual(eventOgImages('https://cdn.example.com/clip.mp4', 'upload'), [OG_IMAGE]);
+  assert.deepEqual(eventOgImages('https://cdn.example.com/clip.webm?v=2', 'url'), [OG_IMAGE]);
+  assert.deepEqual(eventOgImages('https://cdn.example.com/x', 'video'), [OG_IMAGE]);
+  assert.deepEqual(eventOgImages('https://cdn.example.com/card.pdf', 'pdf'), [OG_IMAGE]);
+  assert.deepEqual(eventOgImages(null, 'upload'), [OG_IMAGE]);
+  assert.match(readFileSync('src/app/e/[slug]/page.tsx', 'utf8'), /images: eventOgImages\(event\.design_url, event\.design_type\)/);
+});
