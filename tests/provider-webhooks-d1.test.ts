@@ -118,6 +118,19 @@ test("Mailgun bounces update delivery state, suppress the recipient once, and ig
   assert.deepEqual(await (await post(mailgunRoute.POST, mailgunEvent("mg-1", bounce))).json(), { received: true, duplicate: true });
 });
 
+test("Mailgun bodies that aren't a JSON object are rejected with 400 before any signature check", async () => {
+  for (const body of ["not json", "null", "42", '{"signature":']) {
+    const response = await post(mailgunRoute.POST, new Request("https://sealsend.test/api/webhooks/mailgun", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body,
+    }));
+    assert.equal(response.status, 400, body);
+  }
+  const unsigned = await post(mailgunRoute.POST, new Request("https://sealsend.test/api/webhooks/mailgun", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ signature: { timestamp: 1, token: 2, signature: 3 } }),
+  }));
+  assert.equal(unsigned.status, 401);
+});
+
 function twilioCallback(params: Record<string, string>): Request {
   const signed = Object.keys(params).sort().reduce((acc, key) => acc + key + params[key], "");
   const signature = createHmac("sha1", process.env.TWILIO_AUTH_TOKEN!).update(process.env.TWILIO_WEBHOOK_URL! + signed).digest("base64");

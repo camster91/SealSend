@@ -16,9 +16,18 @@ type Payload = {
 export async function POST(request: Request) {
   const signingKey = process.env.MAILGUN_WEBHOOK_SIGNING_KEY;
   if (!signingKey) return NextResponse.json({ error: "Webhook signing key not configured" }, { status: 500 });
-  const payload = await request.json() as Payload;
+  // A body that isn't a JSON object can't carry a signature: answer 400, not a 500.
+  let payload: Payload;
+  try {
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object") throw new Error("Payload is not an object");
+    payload = parsed as Payload;
+  } catch {
+    return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  }
   const { timestamp, token, signature } = payload.signature ?? {};
-  if (!timestamp || !token || !signature || Math.abs(Date.now() / 1000 - Number(timestamp)) > 15 * 60) return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  if (typeof timestamp !== "string" || typeof token !== "string" || typeof signature !== "string"
+    || !timestamp || !token || !signature || Math.abs(Date.now() / 1000 - Number(timestamp)) > 15 * 60) return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   const expected = createHmac("sha256", signingKey).update(timestamp + token).digest("hex");
   const actualBuffer = Buffer.from(signature, "hex");
   const expectedBuffer = Buffer.from(expected, "hex");
