@@ -131,3 +131,12 @@ test('custom question errors show by their field', () => {
   assert.equal((form.match(/error=\{customFieldErrors\[field\.field_name\]\}/g) ?? []).length, 6);
   assert.equal((form.match(/error=\{fieldError\}/g) ?? []).length, 2);
 });
+
+test('a full event says so up front and only blocks Attending', () => {
+  const markup = renderToStaticMarkup(<RSVPForm eventSlug="garden" fields={[]} primaryColor="#1b2a4a" spotsRemaining={0} />);
+  assert.match(markup, /This event is full/);
+  assert.match(markup, /<button[^>]*disabled=""[^>]*>Attending<\/button>/);
+  assert.doesNotMatch(markup, /<button[^>]*disabled=""[^>]*>(Not Attending|Maybe)<\/button>/);
+  const open = renderToStaticMarkup(<RSVPForm eventSlug="garden" fields={[]} primaryColor="#1b2a4a" spotsRemaining={3} />);
+  assert.doesNotMatch(open, /This event is full/);
+});

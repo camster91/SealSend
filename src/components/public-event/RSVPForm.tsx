@@ -127,6 +127,8 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
   const perPersonFields = useMemo(() => perPersonRsvpFields(enabledFields), [enabledFields]);
   const attendanceQuestion = enabledFields.find((f) => f.field_type === "attendance");
   const currentStatus = scalarValue(formData[attendanceQuestion?.field_name ?? ""]);
+  // No spots left: new guests can still say no or maybe. A guest already coming keeps their place.
+  const eventFull = availableSpots === 0 && savedResponse?.status !== "attending";
 
   function updateField(name: string, value: RsvpFormValue) {
     if (name === attendanceQuestion?.field_name) setError(null);
@@ -287,10 +289,11 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
                     <button
                       key={opt}
                       type="button"
+                      disabled={eventFull && opt === "attending"}
                       aria-pressed={formData[field.field_name] === opt}
                       onClick={() => updateField(field.field_name, opt)}
                       className={cn(
-                        "min-h-12 border px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2",
+                        "min-h-12 border px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
                         formData[field.field_name] === opt
                           ? "text-white"
                           : "border-neutral-500 bg-white hover:bg-neutral-50"
@@ -533,6 +536,12 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
           </span>
         )}
       </div>
+
+      {eventFull && (
+        <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+          This event is full. You can still let the host know if you can&apos;t make it or might come.
+        </p>
+      )}
 
       {inviteGuestName && (
         <div className="rounded-lg bg-brand-50 border border-brand-100 px-4 py-2.5">
