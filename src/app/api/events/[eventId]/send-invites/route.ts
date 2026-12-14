@@ -23,6 +23,7 @@ import { decideSmsSend, getSmsBalance, isSmsMetered, releaseSmsReservation, rese
 import { emailBrand, getEventBranding, smsSignature } from "@/lib/brands";
 import { contactConfirmationError, CONTACT_CONFIRMATION_MESSAGE, recordGuestContactConfirmation } from "@/lib/guest-contact-confirmation";
 import { getGuestEmailSender, guestEmailCompliance, guestEmailSendOptions } from "@/lib/guest-email";
+import { RETRYABLE_INVITE_SQL, splitLeftoverInvites } from "@/lib/publish-invites";
 
 type InviteEvent = Pick<Event, "id" | "title" | "event_date" | "event_timezone" | "location_name" | "slug" | "status" | "design_url" | "host_name" | "dress_code" | "rsvp_deadline" | "tier">;
 type InviteGuest = Pick<Guest, "id" | "name" | "email" | "phone" | "invite_status" | "invite_token" | "phone_invalid_at">;
@@ -42,6 +43,10 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 3, delayMs = 1000): 
 type RouteParams = { params: Promise<{ eventId: string }> };
 
 export async function POST(request: NextRequest, { params }: RouteParams) {
+  // Guests this request moved to 'pending', and those a provider accepted. The finally block
+  // makes sure none of them is left 'pending' if anything below throws.
+  let claimedIds: string[] = [];
+  const acceptedIds = new Set<string>();
   try {
     const { eventId } = await params;
     const auth = await requireEventPermission(eventId, 'send_messages');
@@ -78,7 +83,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     // Fetch guests that need invitations (email OR phone)
     const guests = await query<InviteGuest>(
       `SELECT id, name, email, phone, invite_status, invite_token, phone_invalid_at FROM guests
-       WHERE event_id = $1 AND invite_status IN ('not_sent', 'failed')`,
+       WHERE event_id = $1 AND ${RETRYABLE_INVITE_SQL}`,
       [eventId]
     );
 
@@ -128,12 +133,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     // Atomically claim target guests as 'pending' before sending so concurrent requests cannot double-send.
     const claimedRows = await query<{ id: string }>(
       `UPDATE guests SET invite_status = 'pending', updated_at = ${SQL_NOW}
-        WHERE event_id = $1 AND invite_status IN ('not_sent', 'failed')
+        WHERE event_id = $1 AND ${RETRYABLE_INVITE_SQL}
           AND id IN (SELECT value FROM json_each($2))
         RETURNING id`,
       [eventId, sendableGuests.map((g) => g.id)],
     );
-    const claimedSet = new Set(claimedRows.map((r) => r.id));
+    claimedIds = claimedRows.map((r) => r.id);
+    const claimedSet = new Set(claimedIds);
     const claimedGuests = sendableGuests.filter((g) => claimedSet.has(g.id));
     if (claimedGuests.length === 0) {
       return NextResponse.json({ sent: 0, failed: 0, sms_sent: 0, sms_failed: 0 });
@@ -165,14 +171,25 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     let smsSent = 0;
     let smsFailed = 0;
     const successIds: string[] = [];
+    let guestsFailed = 0;
 
     for (let i = 0; i < claimedGuests.length; i += BATCH_SIZE) {
       const batch = claimedGuests.slice(i, i + BATCH_SIZE);
       const batchSuccessIds: string[] = [];
       const batchFailedIds: string[] = [];
+      // Kept outside each promise so a guest whose send went out still counts as sent
+      // even if something after the send (such as logging) throws.
+      const states = batch.map((guest) => ({
+        guestId: guest.id,
+        emailOk: false,
+        smsOk: false,
+        errors: [] as Array<{ type: 'email' | 'sms'; message: string }>,
+      }));
 
       const results = await Promise.allSettled(
-        batch.map(async (guest) => {
+        batch.map(async (guest, index) => {
+          const state = states[index];
+          const { errors } = state;
           // Generate invite token if guest doesn't have one
           let token = guest.invite_token;
           if (!token) {
@@ -186,9 +203,6 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           // Create a seamless magic invite link that auto-logs the guest in
           const magicInviteUrl = `${siteUrl}/invite/accept?token=${token}&event=${event.slug}`;
           const rsvpUrl = magicInviteUrl;
-          let emailOk = false;
-          let smsOk = false;
-          const errors: Array<{ type: 'email' | 'sms'; message: string }> = [];
 
           // Send email if guest has email
           if (guest.email) {
@@ -214,7 +228,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
                 subject,
                 html,
               }));
-              emailOk = true;
+              state.emailOk = true;
+              acceptedIds.add(guest.id);
 
               // Log successful send
               await logSendSuccess(eventId, 'email', guestEmail, {
@@ -274,7 +289,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
                   to: formattedPhone,
                   ...getTwilioSendOptions(),
                 }));
-                smsOk = true;
+                state.smsOk = true;
+                acceptedIds.add(guest.id);
                 if (smsMetered && reservationRef) {
                   await query(
                     "UPDATE event_sms_ledger SET reference = $1 WHERE event_id = $2 AND reference = $3",
@@ -304,45 +320,44 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
             }
           }
 
-          return { guestId: guest.id, emailOk, smsOk, errors };
         })
       );
 
-      // Aggregate results
-      for (const result of results) {
-        if (result.status === "fulfilled") {
-          const { guestId, emailOk, smsOk, errors } = result.value;
-          const guest = batch.find((g) => g.id === guestId);
-
-          if (emailOk) {
-            sent++;
-          } else if (guest?.email) {
-            failed++;
-            console.error(`[INVITE FAILED] Guest ${guestId} email failed:`,
-              errors.filter(e => e.type === 'email').map(e => e.message).join(', '));
-          }
-
-          if (smsOk) {
-            smsSent++;
-          } else if (smsEnabled && guest?.phone) {
-            smsFailed++;
-            const smsErrors = errors.filter(e => e.type === 'sms').map(e => e.message).join(', ');
-            if (smsErrors) {
-              console.error(`[INVITE SMS FAILED] Guest ${guestId}:`, smsErrors);
-            }
-          }
-
-          if (emailOk || smsOk) {
-            successIds.push(guestId);
-            batchSuccessIds.push(guestId);
-          } else {
-            batchFailedIds.push(guestId);
-          }
-        } else {
-          // Promise was rejected (shouldn't happen with our try/catch, but handle just in case)
+      // Aggregate results. A rejected promise still has its state, so the guest is marked
+      // sent or failed below instead of being left 'pending'.
+      results.forEach((result, index) => {
+        if (result.status === "rejected") {
           console.error('[BATCH ERROR] Promise rejected:', result.reason);
         }
-      }
+        const { guestId, emailOk, smsOk, errors } = states[index];
+        const guest = batch[index];
+
+        if (emailOk) {
+          sent++;
+        } else if (guest?.email) {
+          failed++;
+          console.error(`[INVITE FAILED] Guest ${guestId} email failed:`,
+            errors.filter(e => e.type === 'email').map(e => e.message).join(', '));
+        }
+
+        if (smsOk) {
+          smsSent++;
+        } else if (smsEnabled && guest?.phone) {
+          smsFailed++;
+          const smsErrors = errors.filter(e => e.type === 'sms').map(e => e.message).join(', ');
+          if (smsErrors) {
+            console.error(`[INVITE SMS FAILED] Guest ${guestId}:`, smsErrors);
+          }
+        }
+
+        if (emailOk || smsOk) {
+          successIds.push(guestId);
+          batchSuccessIds.push(guestId);
+        } else {
+          batchFailedIds.push(guestId);
+          guestsFailed++;
+        }
+      });
 
       // Persist batch statuses immediately so partial progress survives timeouts.
       if (batchSuccessIds.length > 0) {
@@ -376,11 +391,37 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       [eventId, user.id, JSON.stringify({ emailAccepted: sent, emailFailed: failed, smsAccepted: smsSent, smsFailed })]
     );
 
-    return NextResponse.json({ sent, failed, sms_sent: smsSent, sms_failed: smsFailed });
+    return NextResponse.json({
+      sent, failed, sms_sent: smsSent, sms_failed: smsFailed,
+      guests_sent: successIds.length, guests_failed: guestsFailed,
+    });
   } catch {
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }
     );
+  } finally {
+    // Nothing this request claimed stays 'pending': sent if a provider took it, else failed.
+    if (claimedIds.length > 0) {
+      const leftover = splitLeftoverInvites(claimedIds, acceptedIds);
+      try {
+        if (leftover.sent.length > 0) {
+          await query(
+            `UPDATE guests SET invite_status = 'sent', invite_sent_at = $1, invite_error = NULL, updated_at = ${SQL_NOW}
+              WHERE invite_status = 'pending' AND id IN (SELECT value FROM json_each($2))`,
+            [new Date(), leftover.sent],
+          );
+        }
+        if (leftover.failed.length > 0) {
+          await query(
+            `UPDATE guests SET invite_status = 'failed', invite_error = 'Delivery failed', updated_at = ${SQL_NOW}
+              WHERE invite_status = 'pending' AND id IN (SELECT value FROM json_each($1))`,
+            [leftover.failed],
+          );
+        }
+      } catch (error) {
+        console.error('[INVITE CLEANUP FAILED]', error);
+      }
+    }
   }
 }
