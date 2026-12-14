@@ -49,6 +49,8 @@ const PLAIN_VALUES = {
   TRUST_CF_CONNECTING_IP: "true",
   DEFAULT_COUNTRY: "US",
   EMAIL_DAILY_LIMIT_PER_ACCOUNT: "300",
+  // Outbound SMS (sign-in codes and guest texts) only to these ISO countries (src/lib/sms-country.ts).
+  SMS_ALLOWED_COUNTRIES: "US,CA",
   EMAIL_ESTIMATED_COST_MICROS: "1000",
   SMS_ESTIMATED_COST_MICROS: "10000",
   ALERT_DELIVERY_COOLDOWN_SECONDS: "300",
