@@ -1,23 +1,16 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Upload, Download, AlertCircle, Check } from 'lucide-react';
+import { parseGuestCsv, type GuestCsvEntry, type GuestCsvIssue } from '@/lib/guest-import';
 
 interface ImportCSVModalProps {
   open: boolean;
   onClose: () => void;
   eventId: string;
   onSuccess: () => void;
-}
-
-interface ParsedGuest {
-  name: string;
-  email?: string;
-  phone?: string;
-  notes?: string;
-  row: number;
 }
 
 interface ImportResult {
@@ -28,75 +21,56 @@ interface ImportResult {
 
 export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVModalProps) {
   const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<ParsedGuest[]>([]);
+  // Header-aware, same parser as the event builder, so columns can come in any order.
+  const [parsed, setParsed] = useState<GuestCsvEntry[]>([]);
+  const [issues, setIssues] = useState<GuestCsvIssue[]>([]);
+  const preview = parsed.slice(0, 10);
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const parseCSV = useCallback((text: string): ParsedGuest[] => {
-    const lines = text.split('\n').filter(line => line.trim());
-    const guests: ParsedGuest[] = [];
-    
-    // Skip header if present
-    const startIndex = lines[0].toLowerCase().includes('name') ? 1 : 0;
-    
-    for (let i = startIndex; i < lines.length; i++) {
-      const line = lines[i];
-      // Handle quoted fields
-      const fields: string[] = [];
-      let current = '';
-      let inQuotes = false;
-      
-      for (const char of line) {
-        if (char === '"') {
-          inQuotes = !inQuotes;
-        } else if (char === ',' && !inQuotes) {
-          fields.push(current.trim());
-          current = '';
-        } else {
-          current += char;
-        }
-      }
-      fields.push(current.trim());
-      
-      const [name, email, phone, notes] = fields;
-      if (name?.trim()) {
-        guests.push({
-          name: name.trim(),
-          email: email?.trim() || undefined,
-          phone: phone?.trim() || undefined,
-          notes: notes?.trim() || undefined,
-          row: i + 1,
-        });
-      }
-    }
-    
-    return guests;
-  }, []);
+  // Rows always belong to the file shown: while a new file is read there is nothing to import,
+  // and a read that a newer pick has replaced is ignored when it finishes.
+  const [reading, setReading] = useState(false);
+  const readId = useRef(0);
 
   const loadSelectedFile = useCallback((selectedFile: File | undefined) => {
     if (!selectedFile) return;
 
+    const thisRead = ++readId.current;
     setFile(selectedFile);
+    setParsed([]);
+    setIssues([]);
     setError(null);
     setResult(null);
+    setReading(true);
 
     const reader = new FileReader();
+    reader.onerror = () => {
+      if (thisRead !== readId.current) return;
+      setReading(false);
+      setError('Could not read that file. Please try again.');
+    };
     reader.onload = (event) => {
+      if (thisRead !== readId.current) return;
+      setReading(false);
       const text = event.target?.result as string;
       try {
-        const guests = parseCSV(text);
-        if (guests.length === 0) {
-          setError('No valid guests found in CSV. Make sure to include a "name" column.');
-        } else {
-          setPreview(guests.slice(0, 10)); // Show first 10 for preview
+        const result = parseGuestCsv(text);
+        setParsed(result.guests);
+        setIssues(result.issues);
+        if (result.guests.length === 0) {
+          setError(result.issues[0]
+            ? `Row ${result.issues[0].row}: ${result.issues[0].message}`
+            : 'No valid guests found in CSV. Make sure to include a "name" column.');
         }
       } catch {
+        setParsed([]);
+        setIssues([]);
         setError('Failed to parse CSV file. Please check the format.');
       }
     };
     reader.readAsText(selectedFile);
-  }, [parseCSV]);
+  }, []);
 
   const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     loadSelectedFile(e.target.files?.[0]);
@@ -108,45 +82,39 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
   }, [loadSelectedFile]);
 
   const handleImport = useCallback(async () => {
-    if (!file) return;
-    
+    if (reading || parsed.length === 0) return;
+
     setImporting(true);
     setError(null);
-    
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const text = event.target?.result as string;
-      const guests = parseCSV(text);
-      
-      try {
-        const res = await fetch(`/api/events/${eventId}/guests/bulk`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(guests),
+
+    try {
+      const res = await fetch(`/api/events/${eventId}/guests/bulk`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(parsed),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        setResult({
+          imported: data.imported || 0,
+          skipped: data.skipped || 0,
+          errors: [
+            ...issues.map((issue) => `Row ${issue.row}: ${issue.message}`),
+            ...(data.errors?.map((e: { index: number; message: string }) => e.message) || []),
+          ],
         });
-        
-        const data = await res.json();
-        
-        if (res.ok) {
-          setResult({
-            imported: data.imported || 0,
-            skipped: data.skipped || 0,
-            errors: data.errors?.map((e: { index: number; message: string }) => 
-              `Row ${e.index + 1}: ${e.message}`
-            ) || [],
-          });
-          onSuccess();
-        } else {
-          setError(data.error || 'Failed to import guests');
-        }
-      } catch {
-        setError('Network error. Please try again.');
-      } finally {
-        setImporting(false);
+        onSuccess();
+      } else {
+        setError(data.error || 'Failed to import guests');
       }
-    };
-    reader.readAsText(file);
-  }, [file, eventId, onSuccess, parseCSV]);
+    } catch {
+      setError('Network error. Please try again.');
+    } finally {
+      setImporting(false);
+    }
+  }, [reading, parsed, issues, eventId, onSuccess]);
 
   const downloadTemplate = () => {
     const csv = 'name,email,phone,notes\n"John Doe",john@example.com,"(555) 123-4567","VIP guest"\n"Jane Smith",jane@example.com,"(555) 987-6543","Vegetarian"\n"Bob Wilson",,,"+1 welcome"';
@@ -156,12 +124,16 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
     a.href = url;
     a.download = 'guest-import-template.csv';
     a.click();
-    window.URL.revokeObjectURL(url);
+    // Safari may not have started the download yet if the URL is revoked right away.
+    setTimeout(() => window.URL.revokeObjectURL(url), 1000);
   };
 
   const reset = () => {
+    readId.current++;
+    setReading(false);
     setFile(null);
-    setPreview([]);
+    setParsed([]);
+    setIssues([]);
     setResult(null);
     setError(null);
   };
@@ -174,7 +146,7 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
             <div className="rounded-lg bg-blue-50 border border-blue-200 p-4">
               <h4 className="text-sm font-semibold text-blue-900 mb-2">CSV Format</h4>
               <p className="text-sm text-blue-700 mb-3">
-                Your CSV should have columns: <strong>name, email, phone, notes</strong>
+                Include a header row with <strong>name</strong>, and any of <strong>email, phone, notes</strong>, in any order.
               </p>
               <button
                 onClick={downloadTemplate}
@@ -222,7 +194,10 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
               <div className="rounded-lg border border-gray-200 overflow-hidden">
                 <div className="bg-gray-50 px-4 py-2 border-b border-gray-200">
                   <p className="text-sm font-medium text-gray-700">
-                    Preview ({preview.length} of {preview.length}+ guests)
+                    {parsed.length > preview.length
+                      ? `Showing ${preview.length} of ${parsed.length} guests`
+                      : `${parsed.length} guest${parsed.length !== 1 ? 's' : ''} found`}
+                    {issues.length > 0 && `, ${issues.length} row${issues.length !== 1 ? 's' : ''} skipped`}
                   </p>
                 </div>
                 <div className="max-h-48 overflow-y-auto">
@@ -255,9 +230,9 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
               <Button
                 onClick={handleImport}
                 loading={importing}
-                disabled={!file || preview.length === 0}
+                disabled={!file || reading || parsed.length === 0}
               >
-                Import {preview.length > 0 && `(${preview.length}+ guests)`}
+                {parsed.length > 0 ? `Import ${parsed.length} guest${parsed.length !== 1 ? 's' : ''}` : 'Import'}
               </Button>
             </div>
           </>

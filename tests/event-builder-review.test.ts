@@ -132,3 +132,83 @@ test("a blank label only blocks switched-on questions", () => {
   assert.equal(off.fields[0].field_label, "diet");
   assert.doesNotMatch(prepareRsvpFields([field({ field_label: "" })]).problem ?? "", /off/i);
 });
+
+// Publish sends the invites in the same step.
+import { readFile } from "node:fs/promises";
+import {
+  CONTACT_CONFIRMATION_LABEL,
+  countUninvited,
+  describeInviteSend,
+  publishAndSendConfirm,
+  publishInviteNote,
+  sendInvitesAfterPublish,
+} from "../src/lib/publish-invites";
+
+test("only guests with a contact and no invite out yet count as uninvited", () => {
+  assert.equal(countUninvited([
+    { email: "a@example.com", phone: null, invite_status: "not_sent" },
+    { email: null, phone: "+14165550100", invite_status: "failed" },
+    { email: "b@example.com", phone: null, invite_status: "sent" },
+    { email: "c@example.com", phone: null, invite_status: "pending" },
+    { email: "", phone: null, invite_status: "not_sent" },
+  ]), 2);
+  assert.equal(countUninvited([]), 0);
+});
+
+test("the publish confirm says it sends, with the count and the contact checkbox", () => {
+  const c = publishAndSendConfirm(3);
+  assert.equal(c.title, "Publish and send invites to 3 guests?");
+  assert.equal(c.checkboxLabel, CONTACT_CONFIRMATION_LABEL);
+  assert.equal(publishAndSendConfirm(1).title, "Publish and send invites to 1 guest?");
+  assert.equal(publishInviteNote(1), "Invites go to 1 guest who hasn't been invited yet.");
+});
+
+test("publish sends to uninvited guests through the guest list's send route, with the host's confirmation", async () => {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const fakeFetch = (async (url: string, init?: RequestInit) => {
+    calls.push({ url, init });
+    return new Response(JSON.stringify({ sent: 2, failed: 0, sms_sent: 1, sms_failed: 0 }), { status: 200 });
+  }) as typeof fetch;
+  const result = await sendInvitesAfterPublish("evt_1", fakeFetch);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "/api/events/evt_1/send-invites");
+  assert.equal(calls[0].init?.method, "POST");
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { contactConfirmed: true });
+  assert.deepEqual(result, {
+    tone: "success",
+    message: "Your invite is live. 2 emails sent, 1 text sent.",
+    summary: "Invites sent to 3 guests.",
+  });
+});
+
+test("a refused or failed send keeps the event live and says what to do next", async () => {
+  const limited = (async () => new Response(JSON.stringify({ error: "Daily email limit reached." }), { status: 429 })) as typeof fetch;
+  const r = await sendInvitesAfterPublish("evt_1", limited);
+  assert.equal(r.tone, "error");
+  assert.match(r.message, /live, but the invites weren't sent\. Daily email limit reached\. You can send them from your guest list\./);
+  const offline = (async () => { throw new Error("offline"); }) as typeof fetch;
+  assert.equal((await sendInvitesAfterPublish("evt_1", offline)).tone, "error");
+  assert.equal(describeInviteSend(true, { sent: 1, failed: 1 }).tone, "error");
+  assert.equal(describeInviteSend(true, { sent: 0, failed: 0 }).tone, "error");
+});
+
+test("the live screen says how many guests got an invite, in one line", () => {
+  assert.equal(describeInviteSend(true, { sent: 12, sms_sent: 3, guests_sent: 12, guests_failed: 0 }).summary, "Invites sent to 12 guests.");
+  assert.equal(
+    describeInviteSend(true, { sent: 9, failed: 3, guests_sent: 9, guests_failed: 3 }).summary,
+    "Invites sent to 9 guests. 3 couldn't be sent — check the guest list.",
+  );
+  assert.match(describeInviteSend(false, { error: "Daily email limit reached." }).summary, /^The invites weren't sent\. Daily email limit reached\./);
+});
+
+test("both Publish buttons confirm first and send only after the publish route succeeds", async () => {
+  for (const file of ["src/components/events/builder/screens/ReviewScreen.tsx", "src/components/dashboard/PublishEventButton.tsx"]) {
+    const src = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
+    assert.ok(src.includes("PUBLISH_AND_SEND_LABEL"), file);
+    const ask = src.indexOf("confirm(publishAndSendConfirm(");
+    const publish = src.indexOf("/publish`");
+    const send = src.indexOf("sendInvitesAfterPublish(");
+    assert.ok(ask > 0 && ask < publish, `${file}: confirm before publishing`);
+    assert.ok(send > publish, `${file}: send after the publish route`);
+  }
+});

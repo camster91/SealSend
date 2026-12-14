@@ -5,11 +5,12 @@ import { SQL_NOW } from '@/lib/db/sqlite-dialect';
 import { getPublicationReadiness, type PublicationCandidate } from '@/lib/publication-readiness';
 import { withDefaultInvitationCopy, type InvitationCopyInput } from '@/lib/invitation-defaults';
 import { afterEventPublished } from '@/lib/event-lifecycle';
+import { desiredPublishStatus } from '@/lib/publish-request';
 
 type RouteParams = { params: Promise<{ eventId: string }> };
 
 export async function POST(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: RouteParams
 ) {
   try {
@@ -40,8 +41,13 @@ export async function POST(
       );
     }
 
-    // Toggle status between draft and published
-    const newStatus = event.status === 'published' ? 'draft' : 'published';
+    // `{ publish: true | false }` says which state the host wants; no body keeps the old toggle.
+    const newStatus = desiredPublishStatus(event.status, await request.json().catch(() => null));
+    if (newStatus === event.status) {
+      // Already there (for example a second tab): change nothing.
+      const current = await queryOne('SELECT * FROM events WHERE id = $1', [eventId]);
+      return NextResponse.json(current);
+    }
     if (newStatus === 'published') {
       const readiness = getPublicationReadiness(event);
       if (!readiness.ready) {

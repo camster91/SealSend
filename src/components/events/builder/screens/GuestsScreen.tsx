@@ -12,6 +12,7 @@ interface SavedGuest {
   id: string;
   name: string;
   email: string | null;
+  phone?: string | null;
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -31,6 +32,8 @@ export function GuestsScreen({ ctx }: { ctx: ScreenContext }) {
   const [busy, setBusy] = useState(false);
 
   const eventId = ctx.eventId;
+  // Name-only guests stay on the list but can't be sent an invite.
+  const unreachable = guests.filter((g) => !g.email && !g.phone).length;
 
   const refresh = useCallback(async (id: string) => {
     try {
@@ -113,7 +116,7 @@ export function GuestsScreen({ ctx }: { ctx: ScreenContext }) {
     <div className="space-y-8 font-sans">
       <div>
         <h1 className="font-display text-3xl text-ink">{"Who's coming?"}</h1>
-        <p className="mt-2 text-base text-muted-foreground">Add your guests now, or skip this and do it later. You can send invitations after you publish.</p>
+        <p className="mt-2 text-base text-muted-foreground">Add your guests now, or skip this and do it later. Invites go out when you publish.</p>
       </div>
 
       <section aria-labelledby="guests-add" className="space-y-4 rounded-2xl border border-border bg-white p-4 sm:p-5">
@@ -159,6 +162,13 @@ export function GuestsScreen({ ctx }: { ctx: ScreenContext }) {
       {guests.length > 0 && (
         <section aria-labelledby="guests-list" className="space-y-3">
           <h2 id="guests-list" className="text-sm font-semibold text-ink">Your guest list ({guests.length})</h2>
+          {unreachable > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {unreachable === 1
+                ? "1 guest has no email, so they won't get an invite."
+                : `${unreachable} guests have no email, so they won't get an invite.`}
+            </p>
+          )}
           <ul className="divide-y divide-border rounded-2xl border border-border bg-white">
             {guests.map((g) => (
               <li key={g.id} className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between">

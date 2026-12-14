@@ -55,13 +55,13 @@ test("SMS signatures credit SealSend unless the brand is white-labelled", () => 
   const plain = toEventBranding(brand, "personal") as EventBranding;
   const whiteLabel = toEventBranding(brand, "solo") as EventBranding;
   assert.equal(smsSignature(null), DEFAULT_SMS_SIGNATURE);
-  assert.equal(smsSignature(plain), "- Bloom Events via Seal and Send");
+  assert.equal(smsSignature(plain), "- Bloom Events via SealSend");
   assert.equal(smsSignature(whiteLabel), "- Bloom Events");
   assert.equal(smsSignature({ ...whiteLabel, smsSignature: "Team Bloom" }), "- Team Bloom");
 
   const sms = buildInviteSms({ guestName: "Ana", eventTitle: "Gala", eventDate: null, locationName: null, rsvpUrl: "https://x", signature: smsSignature(plain) });
-  assert.match(sms, /- Bloom Events via Seal and Send$/);
-  assert.match(buildInviteSms({ guestName: "Ana", eventTitle: "Gala", eventDate: null, locationName: null, rsvpUrl: "https://x" }), /- Sent via Seal and Send$/);
+  assert.match(sms, /- Bloom Events via SealSend$/);
+  assert.match(buildInviteSms({ guestName: "Ana", eventTitle: "Gala", eventDate: null, locationName: null, rsvpUrl: "https://x" }), /- Sent via SealSend$/);
 });
 
 test("the From header keeps SealSend's verified address and strips header-breaking characters", () => {

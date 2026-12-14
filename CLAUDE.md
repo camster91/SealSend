@@ -81,6 +81,7 @@ docs/             Launch operations, evidence register, policy decisions
 
 ### Authentication and authorization
 - With an email provider configured, hosts sign in with a 6-digit email/SMS code (`/api/auth/send-code` → `/api/auth/verify-code`). Password sign-in is `/api/auth/login-password` (`admin_users` table); password sign-up (`signup-password`) is open only while no email provider is configured. `admin_users.email_verified_at` is set only by a one-time code or the operator CLI; never trust an account's email before that (`src/lib/auth/verified-account.ts`).
+- After sign-up the form goes to a safe `redirect` (kept across the sign-in and sign-up pages), else `/dashboard?plan=` for a picked plan, else straight into the builder at `/events/new` (`src/lib/auth/post-auth-redirect.ts`).
 - Cookies: `sealsend_session` (httpOnly, authoritative) and `sealsend_user` (client-readable display data only — never trust it for authorization).
 - In API routes:
   - `requireApiHost()` from `@/lib/auth/api-auth` for any signed-in host.
