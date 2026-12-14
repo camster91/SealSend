@@ -28,3 +28,17 @@ test("empty media URLs (no logo, background or music) are accepted as not set", 
   // A real unsafe URL is still rejected.
   assert.equal(eventCreateSchema.safeParse({ title: "Dinner", customization: { ...customization, logoUrl: "javascript:alert(1)" } }).success, false);
 });
+
+test("event time zones must be ones Intl knows, so dates never fall back to UTC silently", () => {
+  for (const zone of ["UTC", "America/Toronto", "Asia/Kolkata", "Etc/GMT+5"]) {
+    assert.equal(eventCreateSchema.safeParse({ title: "Dinner", event_timezone: zone }).success, true, zone);
+    assert.equal(eventUpdateSchema.safeParse({ event_timezone: zone }).success, true, zone);
+  }
+  for (const zone of ["Mars/Olympus_Mons", "Eastern Time", "not a zone"]) {
+    const created = eventCreateSchema.safeParse({ title: "Dinner", event_timezone: zone });
+    assert.equal(created.success, false, zone);
+    assert.equal(created.error?.issues[0]?.message, "Choose a valid time zone");
+    assert.equal(eventUpdateSchema.safeParse({ event_timezone: zone }).success, false, zone);
+  }
+  assert.equal(eventCreateSchema.parse({ title: "Dinner" }).event_timezone, "UTC");
+});
