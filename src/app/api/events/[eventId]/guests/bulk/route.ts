@@ -19,8 +19,8 @@ export async function POST(request: Request, { params }: RouteParams) {
     if (auth.error) return auth.error;
 
     // Verify ownership
-    const event = await queryOne<{ id: string; user_id: string; tier: string }>(
-      'SELECT id, user_id, tier FROM events WHERE id = $1',
+    const event = await queryOne<{ id: string; user_id: string; tier: string; beta_guest_limit: number | null }>(
+      'SELECT id, user_id, tier, beta_guest_limit FROM events WHERE id = $1',
       [eventId]
     );
 
@@ -69,7 +69,7 @@ export async function POST(request: Request, { params }: RouteParams) {
     }
 
     const accountPlan = await getUserTier(event.user_id);
-    const guestLimit = getEffectiveEventLimits(accountPlan, event.tier as EventTier).guests;
+    const guestLimit = getEffectiveEventLimits(accountPlan, event.tier as EventTier, event.beta_guest_limit).guests;
     if (existingGuests.length + guests.length > guestLimit) {
       return NextResponse.json(
         { error: `This import would exceed the event limit of ${guestLimit} guests.` },
