@@ -10,7 +10,7 @@ import type { RSVPField, PlusOneData, RSVPResponse } from "@/types/database";
 import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { normalizeRsvpFields, perPersonRsvpFields, validatePlusOneAnswers, validateRsvpResponseData } from "@/lib/rsvp-fields";
-import { rsvpSubmission, showsField, withAttendanceQuestion } from "@/lib/rsvp-form";
+import { keptPlusOneIndexes, rsvpSubmission, showsField, withAttendanceQuestion } from "@/lib/rsvp-form";
 
 type RsvpFormValue = string | string[];
 type RsvpFormData = Record<string, RsvpFormValue>;
@@ -222,7 +222,11 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
         savedResponse?.plus_ones_data,
       );
       if (!plusOneValidation.valid) {
-        setCustomFieldErrors(plusOneValidation.errors);
+        // Errors are numbered by sent guest; point each back at its card.
+        const cardIndexes = keptPlusOneIndexes(plusOnes);
+        setCustomFieldErrors(Object.fromEntries(Object.entries(plusOneValidation.errors).map(([key, message]) => [
+          key.replace(/^plus_ones\.(\d+)\./, (_, i: string) => `plus_ones.${cardIndexes[Number(i)]}.`), message,
+        ])));
         setError(Object.values(plusOneValidation.errors)[0] || "Please complete the required fields for each guest.");
         setSubmitting(false);
         return;

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { EventDetails } from '../src/components/public-event/EventDetails';
 import { RSVPForm } from '../src/components/public-event/RSVPForm';
-import { rsvpSubmission, showsField, withAttendanceQuestion } from '../src/lib/rsvp-form';
+import { keptPlusOneIndexes, rsvpSubmission, showsField, withAttendanceQuestion } from '../src/lib/rsvp-form';
 import type { Event, RSVPField } from '../src/types/database';
 
 const event = {
@@ -58,6 +58,17 @@ test('a guest who declines is not asked for, or saved with, extra guests', () =>
   assert.equal(showsField(field('dietary', 'text', { is_required: true }), 'not_attending'), true);
   assert.deepEqual(rsvpSubmission('not_attending', 3, [{ name: 'Sam' }]), { headcount: 1, plus_ones: [] });
   assert.deepEqual(rsvpSubmission('attending', 2, [{ name: ' ' }, { name: 'Sam' }]), { headcount: 2, plus_ones: [{ name: 'Sam' }] });
+});
+
+test('unnamed plus-ones with answers are kept as "Guest N" and errors point at their card', () => {
+  const cards = [{ name: '' }, { name: '', answers: { meal: 'Fish' } }, { name: 'Sam', answers: { meal: '' } }, { name: '', answers: { meal: [] } }];
+  assert.deepEqual(keptPlusOneIndexes(cards), [1, 2]);
+  assert.deepEqual(rsvpSubmission('attending', 5, cards).plus_ones, [
+    { name: 'Guest 2', answers: { meal: 'Fish' } },
+    { name: 'Sam', answers: { meal: '' } },
+  ]);
+  const form = readFileSync('src/components/public-event/RSVPForm.tsx', 'utf8');
+  assert.match(form, /cardIndexes\[Number\(i\)\]/);
 });
 
 test('the reply comes before messages, and guests can find privacy and help', () => {
