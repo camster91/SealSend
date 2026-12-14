@@ -21,3 +21,10 @@ test("invite counts only promise what can be sent", () => {
   const builder = read("src/components/events/builder/screens/GuestsScreen.tsx");
   assert.match(builder, /guests have no email, so they won't get an invite\./);
 });
+
+test("Export CSV shows an error and gives Safari time to start the download", () => {
+  const button = read("src/components/responses/ExportCSVButton.tsx");
+  assert.match(button, /if \(!res\.ok\) \{\s*setError\(/);
+  assert.match(button, /setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 1000\)/);
+  assert.match(button, /role="alert"/);
+});
