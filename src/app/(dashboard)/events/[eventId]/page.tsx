@@ -55,14 +55,17 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
     not_going_count: number;
     no_reply_count: number;
     public_response_count: number;
-    uninvited_count: number;
+    uninvited_email_count: number;
+    uninvited_phone_only_count: number;
     repeated_from_title: string | null;
   }>(
     `SELECT *,
       (SELECT COUNT(*) FROM rsvp_responses WHERE event_id = events.id) AS response_count,
       (SELECT COUNT(*) FROM guests WHERE event_id = events.id) AS guest_count,
       (SELECT COUNT(*) FROM guests WHERE event_id = events.id AND ${RETRYABLE_INVITE_SQL}
-        AND (COALESCE(email, '') <> '' OR COALESCE(phone, '') <> '')) AS uninvited_count,
+        AND COALESCE(email, '') <> '') AS uninvited_email_count,
+      (SELECT COUNT(*) FROM guests WHERE event_id = events.id AND ${RETRYABLE_INVITE_SQL}
+        AND COALESCE(email, '') = '' AND COALESCE(phone, '') <> '' AND phone_invalid_at IS NULL) AS uninvited_phone_only_count,
       (SELECT COUNT(*) FROM rsvp_responses WHERE event_id = events.id AND guest_id IS NULL) AS public_response_count,
       ${attendingPeopleSql("events.id")} AS going_count,
       (SELECT COUNT(*) FROM rsvp_responses WHERE event_id = events.id AND status = 'maybe') AS maybe_count,
@@ -94,6 +97,9 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
   const publicUrl = `${siteUrl}/e/${event.slug}`;
   const accountPlan = await getUserTier(event.user_id as string);
   const canSendAnnouncements = canUseFeature(accountPlan, event.tier as EventTier, 'announcements');
+  // Phone-only guests get an invite only when texts can go out: the same check send-invites uses.
+  const smsInvitesEnabled = isTwilioConfigured() && canUseFeature(accountPlan, event.tier as EventTier, 'smsInvites');
+  const uninvitedCount = (event.uninvited_email_count ?? 0) + (smsInvitesEnabled ? event.uninvited_phone_only_count ?? 0 : 0);
   const smsBalance = isSmsMetered(accountPlan, event.tier as string) ? await getSmsBalance(eventId) : null;
   const canEdit = roleCan(access.role, 'edit_event');
   const canManageGuests = roleCan(access.role, 'manage_guests');
@@ -155,7 +161,7 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
                   <p className="mt-1">This event cannot be republished directly. Use Repeat event to create a reviewed new draft.</p>
                 </div>
               )}
-              {!isArchived && !isPublished && canEdit && <PublishEventButton eventId={eventId} isPublished={false} inviteCount={canSendMessages ? event.uninvited_count ?? 0 : 0} />}
+              {!isArchived && !isPublished && canEdit && <PublishEventButton eventId={eventId} isPublished={false} inviteCount={canSendMessages ? uninvitedCount : 0} />}
               {isPublished && <ShareEventButton url={publicUrl} title={event.title as string} />}
               <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {showCheckInFirst && <ActionLink href={`/events/${eventId}/check-in`} icon="checkin" label="Check-in" />}

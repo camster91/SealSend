@@ -11,3 +11,13 @@ test("deleting an event uses the shared confirm dialog and shows server errors",
   assert.match(button, /Tip: send your guests an update first if they're expecting this event\./);
   assert.match(button, /if \(!res\.ok\) \{[\s\S]*?setError\([\s\S]*?setIsDeleting\(false\)/);
 });
+
+test("invite counts only promise what can be sent", () => {
+  const page = read("src/app/(dashboard)/events/[eventId]/page.tsx");
+  // Phone-only guests count only when texts can go out, the same check send-invites uses.
+  assert.match(page, /isTwilioConfigured\(\) && canUseFeature\(accountPlan, event\.tier as EventTier, 'smsInvites'\)/);
+  assert.match(page, /\(smsInvitesEnabled \? event\.uninvited_phone_only_count \?\? 0 : 0\)/);
+  assert.match(read("src/app/api/events/[eventId]/send-invites/route.ts"), /isTwilioConfigured\(\) && canUseFeature\(accountPlan, event\.tier as EventTier, "smsInvites"\)/);
+  const builder = read("src/components/events/builder/screens/GuestsScreen.tsx");
+  assert.match(builder, /guests have no email, so they won't get an invite\./);
+});
