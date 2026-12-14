@@ -78,7 +78,7 @@ Safety:
 
 **Status:** not yet run against a Stripe account (no test key was available). The key/database guards and the webhook and database parts were verified locally; the Stripe API calls were not. Run it once with Cameron's test account and record the result before marking `stripe_test_lifecycle` as passed.
 
-For a real deployment, the Stripe webhook endpoint must send `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`. Prefer endpoint API version `2026-02-25.clover` to match the SDK; older versions are still handled.
+For a real deployment, the Stripe webhook endpoint must send `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created` and `charge.dispute.closed`. A full refund or a new dispute on an Event Pass drops the event to free and removes up to its 500 SMS segments; on an SMS top-up it removes only that top-up's segments. Partial refunds change nothing. A dispute closed as won gives back what was removed. Refunds and disputes on Pro or workspace invoices change nothing locally; the subscription events that follow do. Prefer endpoint API version `2026-02-25.clover` to match the SDK; older versions are still handled.
 
 ### Still open (needs people, accounts, or legal review)
 
