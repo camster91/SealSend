@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { normalizeRsvpFields, perPersonRsvpFields, validatePlusOneAnswers, validateRsvpResponseData } from "@/lib/rsvp-fields";
 import { keptPlusOneIndexes, rsvpSubmission, showsField, withAttendanceQuestion } from "@/lib/rsvp-form";
+import { MakeYourOwnInvite } from "@/components/public-event/MakeYourOwnInvite";
 
 type RsvpFormValue = string | string[];
 type RsvpFormData = Record<string, RsvpFormValue>;
@@ -36,9 +37,11 @@ interface RSVPFormProps {
   inviteGuestId?: string;
   inviteGuestName?: string;
   inviteGuestEmail?: string | null;
+  /** Show a small "make your own invite" line after the guest replies. */
+  showMakeYourOwn?: boolean;
 }
 
-export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "rounded", allowPlusOnes = true, maxGuestsPerRsvp = 10, spotsRemaining = null, inviteToken, inviteGuestId, inviteGuestName, inviteGuestEmail }: RSVPFormProps) {
+export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "rounded", allowPlusOnes = true, maxGuestsPerRsvp = 10, spotsRemaining = null, inviteToken, inviteGuestId, inviteGuestName, inviteGuestEmail, showMakeYourOwn = false }: RSVPFormProps) {
   const questions = useMemo(() => withAttendanceQuestion(normalizeRsvpFields(fields)), [fields]);
   const [formData, setFormData] = useState<RsvpFormData>({});
   const [plusOnes, setPlusOnes] = useState<PlusOneData[]>([]);
@@ -511,6 +514,7 @@ export function RSVPForm({ eventSlug, fields, primaryColor, buttonStyle = "round
         >
           Update your response
         </button>
+        {showMakeYourOwn && <MakeYourOwnInvite />}
       </div>
     );
   }
