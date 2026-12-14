@@ -135,7 +135,7 @@ export async function GET(request: NextRequest) {
     for (const event of events) {
       console.log(`[CRON] Processing event ${event.id}`);
 
-      // Fetch guests who were actually invited (invite_status = 'sent'), have
+      // Fetch guests who were actually invited (invite_status 'sent' or 'accepted'), have
       // not been reminded yet, have not declined, and have an email or phone.
       // Never-invited guests must not get a reminder for an invitation they
       // never received.

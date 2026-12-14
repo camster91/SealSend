@@ -162,7 +162,7 @@ export default function GuestsPage() {
   );
 
   const hasRemindable = guests.some(
-    (g) => (g.email || g.phone) && g.invite_status === "sent" && !g.reminder_sent_at
+    (g) => (g.email || g.phone) && (g.invite_status === "sent" || g.invite_status === "accepted") && !g.reminder_sent_at
   );
 
   return (
