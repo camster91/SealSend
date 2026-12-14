@@ -4,6 +4,18 @@ import { isSafeRelativeUploadPath } from "@/lib/sanitize";
 import { messageAudienceSchema } from "@/lib/messages/audience";
 import { eventBriefContextSchema } from "@/lib/event-brief";
 
+/** True when Intl knows the zone; an unknown one would make dates fall back to UTC silently. */
+export function isValidTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const timeZoneSchema = z.string().min(1).max(100).refine(isValidTimeZone, "Choose a valid time zone");
+
 /** Reject javascript:/data: and require https or same-origin /uploads paths */
 export function isSafeHttpUrl(value: string): boolean {
   const trimmed = value.trim();
@@ -90,7 +102,7 @@ export const eventCreateSchema = z.object({
   ai_edit_count: z.number().int().min(0).max(100).optional(),
   event_date: z.string().optional(),
   event_end_date: z.string().optional(),
-  event_timezone: z.string().min(1).max(100).default("UTC"),
+  event_timezone: timeZoneSchema.default("UTC"),
   location_name: z.string().max(200).optional(),
   location_address: z.string().max(500).optional(),
   host_name: z.string().max(200).optional(),
@@ -128,7 +140,7 @@ export const eventCreateSchema = z.object({
 });
 
 export const eventUpdateSchema = eventCreateSchema.extend({
-  event_timezone: z.string().min(1).max(100),
+  event_timezone: timeZoneSchema,
   // A cleared date is saved as SQL NULL.
   event_date: z.string().nullable(),
   event_end_date: z.string().nullable(),
