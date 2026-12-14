@@ -9,6 +9,8 @@ import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
 import type { Guest } from "@/types/database";
 import { useState, useEffect } from "react";
+import { UpgradeActions } from "@/components/features/UpgradeActions";
+import { readLimitError, type UpgradeOptions } from "@/lib/upgrade-offers";
 
 interface AddGuestModalProps {
   open: boolean;
@@ -30,6 +32,7 @@ export function AddGuestModal({
   const isEdit = !!guest;
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [limitUpgrade, setLimitUpgrade] = useState<UpgradeOptions | null>(null);
 
   const {
     register,
@@ -105,6 +108,7 @@ export function AddGuestModal({
   async function onSubmit(data: GuestInput) {
     if (duplicateError && !isEdit) return;
     setSubmitError(null);
+    setLimitUpgrade(null);
 
     const url = isEdit
       ? `/api/events/${eventId}/guests/${guest!.id}`
@@ -126,6 +130,8 @@ export function AddGuestModal({
 
       const body = await res.json().catch(() => null);
       setSubmitError(body?.error || "Could not save guest. Please try again.");
+      const limit = res.status === 403 ? readLimitError(body) : null;
+      if (limit?.code === "guest_limit") setLimitUpgrade(limit.upgrade);
     } catch {
       setSubmitError("Network error. Please check your connection and try again.");
     }
@@ -199,6 +205,7 @@ export function AddGuestModal({
             {submitError}
           </div>
         )}
+        {limitUpgrade && <UpgradeActions eventId={eventId} upgrade={limitUpgrade} />}
 
         {duplicateError && (
           <div className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">

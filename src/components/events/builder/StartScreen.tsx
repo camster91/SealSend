@@ -10,6 +10,9 @@ import { emptyBuilderData } from "@/lib/event-builder/mapping";
 import type { StartDecision } from "@/lib/event-builder/start-decision";
 import { EventBuilder } from "./EventBuilder";
 import { ChatBuilder } from "./chat/ChatBuilder";
+import { UpgradeActions } from "@/components/features/UpgradeActions";
+import { withPlanIntent, type PlanIntent } from "@/lib/upgrade-offers";
+import { PRO_ANNUAL } from "@/lib/constants";
 
 interface StartScreenProps {
   decision: StartDecision;
@@ -18,6 +21,10 @@ interface StartScreenProps {
   /** Server-computed: true when the AI chat is configured. */
   aiChatEnabled?: boolean;
   aiCoverEnabled?: boolean;
+  /** Server-computed: true when this account can buy Pro (free accounts outside the beta). */
+  proAvailable?: boolean;
+  /** The `?plan=` the host arrived with; carried into the builder so it can offer that checkout. */
+  planIntent?: PlanIntent;
 }
 
 const CARD = "flex min-h-11 w-full flex-col items-start gap-1 rounded-2xl border border-ink/15 bg-white p-5 text-left transition hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2";
@@ -31,7 +38,7 @@ function browserTimezone(): string {
   }
 }
 
-export function StartScreen({ decision: initialDecision, template, organization, aiChatEnabled = false, aiCoverEnabled = false }: StartScreenProps) {
+export function StartScreen({ decision: initialDecision, template, organization, aiChatEnabled = false, aiCoverEnabled = false, proAvailable = false, planIntent }: StartScreenProps) {
   const confirm = useConfirm();
   const [decision, setDecision] = useState<StartDecision>(initialDecision);
   const [chosen, setChosen] = useState<EventTemplate | undefined>(template);
@@ -82,6 +89,7 @@ export function StartScreen({ decision: initialDecision, template, organization,
             initial={emptyBuilderData(building.timezone, building.template?.customization)}
             organizationId={organization?.id}
             aiCoverEnabled={aiCoverEnabled}
+            planIntent={planIntent}
           />
         ) : (
         <EventBuilder
@@ -90,6 +98,7 @@ export function StartScreen({ decision: initialDecision, template, organization,
           templateCustomization={building.template?.customization}
           organizationId={organization?.id}
           aiCoverEnabled={aiCoverEnabled}
+          planIntent={planIntent}
         />
         )}
       </>
@@ -102,7 +111,7 @@ export function StartScreen({ decision: initialDecision, template, organization,
         <h1 id="start-heading" className="font-display text-3xl text-ink">Continue your draft</h1>
         <p className="mt-2 text-sm text-ink">You have a draft called <strong>{decision.title}</strong>.</p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href={`/events/${decision.eventId}/build`} className={`${BUTTON} bg-ink text-white`}>Continue your draft</Link>
+          <Link href={withPlanIntent(`/events/${decision.eventId}/build`, planIntent)} className={`${BUTTON} bg-ink text-white`}>Continue your draft</Link>
           <button type="button" disabled={busy} onClick={() => void startOver(decision.eventId)} className={`${BUTTON} border border-ink bg-white text-ink`}>Start over</button>
         </div>
         {message && <p role="alert" className="mt-4 text-sm text-wax">{message}</p>}
@@ -119,6 +128,13 @@ export function StartScreen({ decision: initialDecision, template, organization,
           <Link href={`/events/${decision.eventId}`} className="font-semibold underline underline-offset-2">{decision.title}</Link>{" "}
           or archive it to start another.
         </p>
+        {proAvailable && (
+          <div className="mt-6 rounded-2xl border border-border bg-white p-5">
+            <p className="text-sm font-semibold text-ink">Need more than one event at a time?</p>
+            <p className="mt-1 text-sm text-ink/80">SealSend Pro gives you unlimited events and up to {PRO_ANNUAL.guestsPerEvent.toLocaleString("en-US")} guests each.</p>
+            <UpgradeActions className="mt-4" upgrade={{ eventPass: false, pro: true }} proLabel="Go Pro for unlimited events" />
+          </div>
+        )}
       </section>
     );
   }

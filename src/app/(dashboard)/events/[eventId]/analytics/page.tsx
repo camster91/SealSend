@@ -220,8 +220,8 @@ export default function AnalyticsPage() {
 
   return (
     <FeatureGate
-      requiredTier="business"
-      currentTier={hasAnalyticsAccess ? "business" : "free"}
+      hasAccess={hasAnalyticsAccess}
+      eventId={eventId}
       featureName="RSVP Analytics"
       featureDescription="Get detailed insights and statistics for your event responses."
       mode="overlay"

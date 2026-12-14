@@ -701,11 +701,13 @@ test('controlled beta remains free and enforces one active event throughout the 
 
   assert.match(dashboard, /BETA_MODE/);
   assert.match(dashboard, /!BETA_MODE\s*&&\s*plan/);
-  assert.match(dashboard, /accountPlan\s*===\s*['"]beta['"]\s*\?\s*100/);
+  // Guest limits come from entitlements (beta: 100), never hardcoded on the dashboard.
+  assert.match(dashboard, /guestsLimit=\{getEffectiveEventLimits\(accountPlan, 'free'\)\.guests\}/);
   assert.match(checkout, /if\s*\(BETA_MODE\)/);
   assert.match(checkout, /controlled beta/i);
   assert.match(events, /status\s*<>\s*['"]archived['"]/i);
-  assert.match(events, /one active event/i);
+  assert.match(events, /NextResponse\.json\(eventLimitError\(accountPlan\), \{ status: 403 \}\)/);
+  assert.match(await read('src/lib/upgrade-offers.ts'), /one active event/i);
   // Formerly an advisory lock + transaction: the insert batch carries a guard that the active event
   // count is unchanged since the plan check, and a lost race or slug collision retries from the reads.
   assert.match(events, /statements\.push\(guard\(\s*"\(SELECT COUNT\(\*\) FROM events WHERE user_id = \$1 AND status <> 'archived'\) <= \$2",\s*\[user\.id, eventCount\],\s*'event_count_changed',/);
@@ -1762,8 +1764,8 @@ test('paid-mode analytics uses server-derived event-owner entitlements', async (
 
   assert.match(page, /\/api\/events\/\$\{eventId\}\/features/);
   assert.doesNotMatch(page, /currentTier=["']free["']/);
-  assert.match(page, /requiredTier=["']business["']/);
-  assert.match(page, /currentTier=\{hasAnalyticsAccess \? ["']business["'] : ["']free["']\}/);
+  assert.match(page, /hasAccess=\{hasAnalyticsAccess\}/);
+  assert.match(page, /eventId=\{eventId\}/);
   assert.match(route, /requireEventPermission\(eventId, ["']export_responses["']\)/);
   assert.match(route, /getUserTier\(event\.user_id\)/);
   assert.match(route, /canUseFeature\(accountPlan, event\.tier as EventTier, ["']analytics["']\)/);

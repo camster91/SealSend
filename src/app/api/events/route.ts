@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { batch, query, queryOne } from '@/lib/db/client';
 import { abortCode, guard, type Statement } from '@/lib/db/sqlite-dialect';
+import { eventLimitError } from '@/lib/upgrade-offers';
 import { requireApiHost } from '@/lib/auth/api-auth';
 import { eventCreateSchema } from '@/lib/validations';
 import { generateSlug } from '@/lib/utils';
@@ -123,10 +124,7 @@ export async function POST(request: NextRequest) {
       );
       const eventCount = Number(eventCountResult?.count ?? 0);
       if (!canCreateEvent(accountPlan, eventCount)) {
-        return NextResponse.json(
-          { error: 'This plan supports one active event. Archive the current event before creating another.' },
-          { status: 403 }
-        );
+        return NextResponse.json(eventLimitError(accountPlan), { status: 403 });
       }
 
       if (ai_generation_id) {

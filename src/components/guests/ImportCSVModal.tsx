@@ -4,6 +4,8 @@ import { useState, useCallback, useRef } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Upload, Download, AlertCircle, Check } from 'lucide-react';
+import { UpgradeActions } from '@/components/features/UpgradeActions';
+import { readLimitError, type UpgradeOptions } from '@/lib/upgrade-offers';
 import { parseGuestCsv, type GuestCsvEntry, type GuestCsvIssue } from '@/lib/guest-import';
 
 interface ImportCSVModalProps {
@@ -28,6 +30,7 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [limitUpgrade, setLimitUpgrade] = useState<UpgradeOptions | null>(null);
   // Rows always belong to the file shown: while a new file is read there is nothing to import,
   // and a read that a newer pick has replaced is ignored when it finishes.
   const [reading, setReading] = useState(false);
@@ -86,6 +89,7 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
 
     setImporting(true);
     setError(null);
+    setLimitUpgrade(null);
 
     try {
       const res = await fetch(`/api/events/${eventId}/guests/bulk`, {
@@ -108,6 +112,8 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
         onSuccess();
       } else {
         setError(data.error || 'Failed to import guests');
+        const limit = res.status === 403 ? readLimitError(data) : null;
+        if (limit?.code === 'guest_limit') setLimitUpgrade(limit.upgrade);
       }
     } catch {
       setError('Network error. Please try again.');
@@ -136,6 +142,7 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
     setIssues([]);
     setResult(null);
     setError(null);
+    setLimitUpgrade(null);
   };
 
   return (
@@ -189,6 +196,7 @@ export function ImportCSVModal({ open, onClose, eventId, onSuccess }: ImportCSVM
                 <p className="text-sm text-red-700">{error}</p>
               </div>
             )}
+            {limitUpgrade && <UpgradeActions eventId={eventId} upgrade={limitUpgrade} />}
 
             {preview.length > 0 && (
               <div className="rounded-lg border border-gray-200 overflow-hidden">

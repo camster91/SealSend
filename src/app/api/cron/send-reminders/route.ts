@@ -9,10 +9,10 @@ import { buildReminderSms } from "@/lib/sms-templates";
 import { isTwilioConfigured, getTwilioClient, getTwilioSendOptions } from "@/lib/twilio";
 import { validateAndFormatPhone } from "@/lib/phone-validation";
 import { logSendSuccess, logSendFailure } from "@/lib/email-logger";
-import { BETA_MODE } from "@/lib/constants";
 import { assertApprovedRecipient } from "@/lib/communications-safety";
 import { getCommunicationSuppressions, isCommunicationSuppressed } from "@/lib/communication-suppressions";
 import { getUserTier } from "@/lib/subscription";
+import { canUseFeature, type EventTier } from "@/lib/entitlements";
 import { countSmsSegments } from "@/lib/messages/cost-estimate";
 import { randomUUID } from "node:crypto";
 import { isSmsMetered, releaseSmsReservation, reserveSmsSegments } from "@/lib/sms-allowance";
@@ -161,13 +161,16 @@ export async function GET(request: NextRequest) {
       const suppressions = await getCommunicationSuppressions(event.user_id);
       const branding = await getEventBranding(event.id);
       const sender = await getGuestEmailSender(event, branding);
+      // Same entitlement check as send-invites: the owner's account plan (Pro, beta) or the event's tier.
+      const accountPlan = await getUserTier(event.user_id);
+      const eventSmsEnabled = smsEnabled && canUseFeature(accountPlan, event.tier as EventTier, "smsInvites");
       // Event Pass events have a finite SMS allowance; segments are reserved atomically in D1 per send.
-      const smsMetered = smsEnabled && isSmsMetered(await getUserTier(event.user_id), event.tier);
+      const smsMetered = eventSmsEnabled && isSmsMetered(accountPlan, event.tier);
       const guests = rawGuests.map((guest) => {
         const email = guest.email && !isCommunicationSuppressed(suppressions, "email", guest.email)
           ? guest.email
           : null;
-        let phone = smsEnabled && (BETA_MODE || event.tier !== "free") && !guest.phone_invalid_at ? guest.phone : null;
+        let phone = eventSmsEnabled && !guest.phone_invalid_at ? guest.phone : null;
         if (phone) {
           const validation = validateAndFormatPhone(phone);
           if (validation.valid && validation.formatted && isCommunicationSuppressed(suppressions, "sms", validation.formatted)) phone = null;
@@ -217,7 +220,7 @@ export async function GET(request: NextRequest) {
           eventTitle: event.title,
           guestsNotified: guestsToNotify.length,
           emailsSent: guestsToNotify.filter((g) => g.email).length,
-          smsSent: guestsToNotify.filter((g) => g.phone && (BETA_MODE || event.tier !== "free")).length,
+          smsSent: guestsToNotify.filter((g) => g.phone && eventSmsEnabled).length,
           errors: [],
         });
         continue;
@@ -297,12 +300,12 @@ export async function GET(request: NextRequest) {
               }
             }
 
-            // Send SMS reminder (if enabled and not free tier)
+            // Send SMS reminder (if the owner's plan or the event's tier includes SMS)
             // Anything that throws here (a database error while reserving SMS segments or
             // logging) must not lose a successful email: count it as a failure instead, so
             // the guest is not released for a retry that would email them a second time.
             try {
-              if (guest.phone && smsEnabled && (BETA_MODE || event.tier !== "free")) {
+              if (guest.phone && eventSmsEnabled) {
                 const phoneValidation = validateAndFormatPhone(guest.phone);
 
                 if (phoneValidation.valid && phoneValidation.formatted) {

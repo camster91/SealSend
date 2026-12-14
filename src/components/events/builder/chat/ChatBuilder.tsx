@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -31,6 +31,7 @@ import { EventBuilder } from "../EventBuilder";
 import { InvitePreview } from "../InvitePreview";
 import { SaveIndicator } from "../SaveIndicator";
 import { useEventDraft } from "../useEventDraft";
+import { withPlanIntent, type PlanIntent } from "@/lib/upgrade-offers";
 import { ChatChips } from "./ChatChips";
 import { ChatComposer } from "./ChatComposer";
 import { ChatMessages, type ChatLogMessage } from "./ChatMessages";
@@ -43,12 +44,13 @@ export interface ChatBuilderProps {
   resumed?: boolean;
   /** Server-computed: passed on when the chat hands over to the manual builder. */
   aiCoverEnabled?: boolean;
+  /** The `?plan=` the host arrived with; carried to the builder's Review step. */
+  planIntent?: PlanIntent;
 }
 
-const chatPath = (id: string) => `/events/${id}/chat`;
-
-export function ChatBuilder({ eventId: initialEventId, initial, organizationId, resumed = false, aiCoverEnabled = false }: ChatBuilderProps) {
+export function ChatBuilder({ eventId: initialEventId, initial, organizationId, resumed = false, aiCoverEnabled = false, planIntent }: ChatBuilderProps) {
   const router = useRouter();
+  const chatPath = useCallback((id: string) => withPlanIntent(`/events/${id}/chat`, planIntent), [planIntent]);
   const draft = useEventDraft({ eventId: initialEventId, initial, organizationId, draftPath: chatPath });
   const [opening] = useState(() => openingState(resumed));
   const nextId = useRef(1);
@@ -179,7 +181,7 @@ export function ChatBuilder({ eventId: initialEventId, initial, organizationId, 
       setLeaving(false);
       return;
     }
-    await leaveTo(`/events/${id}/build?step=review`);
+    await leaveTo(withPlanIntent(`/events/${id}/build?step=review`, planIntent));
   }
 
   async function switchToManual() {
@@ -195,7 +197,7 @@ export function ChatBuilder({ eventId: initialEventId, initial, organizationId, 
       setLeaving(false);
       return;
     }
-    await leaveTo(`/events/${id}/build`);
+    await leaveTo(withPlanIntent(`/events/${id}/build`, planIntent));
   }
 
   function pick(chip: string) {
@@ -209,7 +211,7 @@ export function ChatBuilder({ eventId: initialEventId, initial, organizationId, 
   }
 
   if (manual) {
-    return <EventBuilder mode="create" initial={draft.data} organizationId={organizationId} aiCoverEnabled={aiCoverEnabled} />;
+    return <EventBuilder mode="create" initial={draft.data} organizationId={organizationId} aiCoverEnabled={aiCoverEnabled} planIntent={planIntent} />;
   }
 
   const blocked = error?.blocked ?? false;
