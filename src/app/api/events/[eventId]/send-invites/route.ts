@@ -171,6 +171,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     let smsSent = 0;
     let smsFailed = 0;
     const successIds: string[] = [];
+    let guestsFailed = 0;
 
     for (let i = 0; i < claimedGuests.length; i += BATCH_SIZE) {
       const batch = claimedGuests.slice(i, i + BATCH_SIZE);
@@ -354,6 +355,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           batchSuccessIds.push(guestId);
         } else {
           batchFailedIds.push(guestId);
+          guestsFailed++;
         }
       });
 
@@ -389,7 +391,10 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       [eventId, user.id, JSON.stringify({ emailAccepted: sent, emailFailed: failed, smsAccepted: smsSent, smsFailed })]
     );
 
-    return NextResponse.json({ sent, failed, sms_sent: smsSent, sms_failed: smsFailed });
+    return NextResponse.json({
+      sent, failed, sms_sent: smsSent, sms_failed: smsFailed,
+      guests_sent: successIds.length, guests_failed: guestsFailed,
+    });
   } catch {
     return NextResponse.json(
       { error: "Internal server error" },

@@ -69,6 +69,15 @@ export function publishAndSendConfirm(uninvited: number) {
 export interface InviteSendResult {
   tone: "success" | "error";
   message: string;
+  /** One plain line for the "Your invite is live" screen, in guests rather than messages. */
+  summary: string;
+}
+
+/** "Invites sent to 12 guests." / "3 couldn't be sent — check the guest list." */
+function guestSummary(sentGuests: number, failedGuests: number): string {
+  const sentLine = sentGuests > 0 ? `Invites sent to ${guestsWord(sentGuests)}.` : "";
+  const failedLine = failedGuests > 0 ? `${failedGuests} couldn't be sent — check the guest list.` : "";
+  return [sentLine, failedLine].filter(Boolean).join(" ");
 }
 
 const LATER = "You can send them from your guest list.";
@@ -81,10 +90,16 @@ export function describeInviteSend(ok: boolean, body: unknown): InviteSendResult
     failed?: unknown;
     sms_sent?: unknown;
     sms_failed?: unknown;
+    guests_sent?: unknown;
+    guests_failed?: unknown;
   };
   if (!ok) {
     const reason = typeof json.error === "string" && json.error ? ` ${json.error}` : "";
-    return { tone: "error", message: `Your invite is live, but the invites weren't sent.${reason} ${LATER}` };
+    return {
+      tone: "error",
+      message: `Your invite is live, but the invites weren't sent.${reason} ${LATER}`,
+      summary: `The invites weren't sent.${reason} ${LATER}`,
+    };
   }
   const num = (v: unknown) => (typeof v === "number" ? v : 0);
   const sent = num(json.sent);
@@ -96,9 +111,15 @@ export function describeInviteSend(ok: boolean, body: unknown): InviteSendResult
   if (failed > 0) parts.push(`${failed} email${failed !== 1 ? "s" : ""} failed`);
   if (smsSent > 0) parts.push(`${smsSent} text${smsSent !== 1 ? "s" : ""} sent`);
   if (smsFailed > 0) parts.push(`${smsFailed} text${smsFailed !== 1 ? "s" : ""} failed`);
-  if (parts.length === 0) return { tone: "error", message: `Your invite is live, but no invites could be sent. ${LATER}` };
-  if (failed > 0 || smsFailed > 0) return { tone: "error", message: `Your invite is live. ${parts.join(", ")}. ${LATER}` };
-  return { tone: "success", message: `Your invite is live. ${parts.join(", ")}.` };
+  // Older responses have no per-guest counts; messages sent is the closest stand-in.
+  const sentGuests = typeof json.guests_sent === "number" ? json.guests_sent : sent + smsSent;
+  const failedGuests = typeof json.guests_failed === "number" ? json.guests_failed : failed + smsFailed;
+  const summary = guestSummary(sentGuests, failedGuests);
+  if (parts.length === 0) {
+    return { tone: "error", message: `Your invite is live, but no invites could be sent. ${LATER}`, summary: `No invites could be sent. ${LATER}` };
+  }
+  if (failed > 0 || smsFailed > 0) return { tone: "error", message: `Your invite is live. ${parts.join(", ")}. ${LATER}`, summary };
+  return { tone: "success", message: `Your invite is live. ${parts.join(", ")}.`, summary };
 }
 
 /** Sends to every guest not invited yet, through the guest list's own route. Never throws. */

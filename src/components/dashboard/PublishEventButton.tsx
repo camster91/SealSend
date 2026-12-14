@@ -8,8 +8,16 @@ import { PUBLISH_AND_SEND_LABEL, publishAndSendConfirm, publishInviteNote, sendI
 
 type PublishBlocker = { field: string; message: string };
 
-/** `inviteCount`: guests not invited yet. Publishing a draft sends to them in the same step. */
-export function PublishEventButton({ eventId, isPublished, inviteCount = 0 }: { eventId: string; isPublished: boolean; inviteCount?: number }) {
+/**
+ * `inviteCount`: guests not invited yet. Publishing a draft sends to them in the same step.
+ * `onDone`: for client pages that load their own data; server pages refresh either way.
+ */
+export function PublishEventButton({ eventId, isPublished, inviteCount = 0, onDone }: {
+  eventId: string;
+  isPublished: boolean;
+  inviteCount?: number;
+  onDone?: () => void;
+}) {
   const router = useRouter();
   const confirm = useConfirm();
   const toast = useToast();
@@ -21,11 +29,22 @@ export function PublishEventButton({ eventId, isPublished, inviteCount = 0 }: { 
   async function togglePublication() {
     // Publishing sends the invites too, so the host first confirms these guests expect to hear from them.
     if (inviting && !(await confirm(publishAndSendConfirm(inviteCount)))) return;
+    if (isPublished && !(await confirm({
+      title: 'Unpublish this event?',
+      description: "Guests' links will stop working until you publish again.",
+      confirmLabel: 'Unpublish',
+      tone: 'danger',
+    }))) return;
     setBusy(true);
     setError(null);
     setBlockers([]);
     try {
-      const response = await fetch(`/api/events/${eventId}/publish`, { method: 'POST' });
+      // Ask for the state this button shows, so a stale tab can't flip a live event back to draft.
+      const response = await fetch(`/api/events/${eventId}/publish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ publish: !isPublished }),
+      });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         setError(data.error || `The event could not be ${isPublished ? 'unpublished' : 'published'}.`);
@@ -38,6 +57,7 @@ export function PublishEventButton({ eventId, isPublished, inviteCount = 0 }: { 
         toast(sent.message, sent.tone);
       }
       router.refresh();
+      onDone?.();
     } catch {
       setError('The publication request could not be completed. Please try again.');
     } finally {
