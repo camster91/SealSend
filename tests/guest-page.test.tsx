@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { EventDetails } from '../src/components/public-event/EventDetails';
 import { RSVPForm } from '../src/components/public-event/RSVPForm';
-import { keptPlusOneIndexes, rsvpSubmission, showsField, withAttendanceQuestion } from '../src/lib/rsvp-form';
+import { eventHasEnded, keptPlusOneIndexes, rsvpSubmission, showsField, withAttendanceQuestion } from '../src/lib/rsvp-form';
+import { countdownText } from '../src/components/public-event/EventDetails';
 import type { Event, RSVPField } from '../src/types/database';
 
 const event = {
@@ -95,4 +96,22 @@ test('a broken invitation link lands on a guest page with no sign-in form', () =
 test('the default border colour never overrides a chosen one', () => {
   const css = readFileSync('src/app/globals.css', 'utf8');
   assert.match(css, /@layer base \{\s*\* \{\s*@apply border-border;\s*\}\s*\}/);
+});
+
+test('an event has ended after its end, or after its start when no end is set', () => {
+  const now = new Date('2026-12-12T22:00:00.000Z');
+  assert.equal(eventHasEnded({ event_date: '2026-12-12T20:30:00.000Z', event_end_date: '2026-12-12T23:00:00.000Z' }, now), false);
+  assert.equal(eventHasEnded({ event_date: '2026-12-12T20:30:00.000Z', event_end_date: new Date('2026-12-12T21:00:00.000Z') as unknown as string }, now), true);
+  assert.equal(eventHasEnded({ event_date: '2026-12-12T20:30:00.000Z', event_end_date: null }, now), true);
+  assert.equal(eventHasEnded({ event_date: '2026-12-13T20:30:00.000Z', event_end_date: null }, now), false);
+  assert.equal(eventHasEnded({ event_date: null, event_end_date: null }, now), false);
+  const page = readFileSync('src/app/e/[slug]/page.tsx', 'utf8');
+  assert.match(page, /eventHasEnded\(event\) \?/);
+  assert.match(page, /This event has ended/);
+});
+
+test('the countdown says "1 day" and "1 hour", not "1 days"', () => {
+  assert.equal(countdownText(1, 1), '1 day and 1 hour until event');
+  assert.equal(countdownText(2, 0), '2 days and 0 hours until event');
+  assert.equal(countdownText(0, 5), '5 hours until event');
 });

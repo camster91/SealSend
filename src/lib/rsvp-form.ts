@@ -41,3 +41,14 @@ export function rsvpSubmission(status: string, headcount: number, plusOnes: Plus
     }),
   };
 }
+
+/** True once the event is over: after its end, or after its start when no end is set. */
+export function eventHasEnded(
+  event: { event_date?: string | Date | null; event_end_date?: string | Date | null },
+  now: Date = new Date(),
+): boolean {
+  const end = event.event_end_date ?? event.event_date;
+  if (!end) return false;
+  const time = new Date(end).getTime();
+  return Number.isFinite(time) && time <= now.getTime();
+}

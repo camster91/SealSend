@@ -23,6 +23,7 @@ import type { Metadata } from "next";
 import { eventFontFamily } from '@/lib/event-font';
 import { listVisibleSubEvents } from "@/lib/sub-events";
 import { SubEventsSection } from "@/components/public-event/SubEventsSection";
+import { eventHasEnded } from "@/lib/rsvp-form";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -153,6 +154,12 @@ export default async function PublicEventPage({ params, searchParams }: Props) {
             </AnimatedSection>
 
             <AnimatedSection className="rounded-xl border border-border bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-8 lg:col-span-2 lg:row-span-2">
+              {eventHasEnded(event) ? (
+                <section aria-label="RSVP closed">
+                  <h2 className="text-xl font-semibold">This event has ended</h2>
+                  <p className="mt-2 text-sm text-muted-foreground">Replies are closed.</p>
+                </section>
+              ) : (
                 <RSVPForm
                   eventSlug={slug}
                   fields={rsvpFields || []}
@@ -166,6 +173,7 @@ export default async function PublicEventPage({ params, searchParams }: Props) {
                   inviteGuestName={inviteGuest?.name}
                   inviteGuestEmail={inviteGuest?.email}
                 />
+              )}
             </AnimatedSection>
 
             <div className="space-y-6 lg:col-span-3">
