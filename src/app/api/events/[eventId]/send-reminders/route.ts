@@ -18,6 +18,7 @@ import { getUserTier } from "@/lib/subscription";
 import { countSmsSegments } from "@/lib/messages/cost-estimate";
 import { randomUUID } from "node:crypto";
 import { decideSmsSend, getSmsBalance, isSmsMetered, releaseSmsReservation, reserveSmsSegments, smsAllowanceMessage } from "@/lib/sms-allowance";
+import { guardGuestSms } from "@/lib/sms-guard";
 import { emailBrand, getEventBranding, smsSignature } from "@/lib/brands";
 import { contactConfirmationError, CONTACT_CONFIRMATION_MESSAGE, recordGuestContactConfirmation } from "@/lib/guest-contact-confirmation";
 import { isReminderTarget } from "@/lib/reminder-targets";
@@ -223,6 +224,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
               try {
                 assertApprovedRecipient(formattedPhone);
+                await guardGuestSms({ to: formattedPhone, body: smsBody, ownerUserId: event.user_id });
                 if (smsMetered && reservationRef) {
                   const reserved = await reserveSmsSegments(eventId, smsSegments, reservationRef);
                   if (!reserved.allowed) throw new Error("SMS allowance used up for this event");
