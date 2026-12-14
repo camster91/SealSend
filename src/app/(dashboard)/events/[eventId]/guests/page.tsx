@@ -14,8 +14,8 @@ import type { Guest } from "@/types/database";
 import { isReminderTarget } from "@/lib/reminder-targets";
 import { useConfirm } from "@/components/ui/Feedback";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
-
-const CONTACT_CONFIRMATION_LABEL = "These guests know me and expect to hear from me.";
+import { CONTACT_CONFIRMATION_LABEL, isInviteRetryable } from "@/lib/publish-invites";
+import { PublishEventButton } from "@/components/dashboard/PublishEventButton";
 
 export default function GuestsPage() {
   const params = useParams();
@@ -29,6 +29,8 @@ export default function GuestsPage() {
   const [sendingReminders, setSendingReminders] = useState(false);
   const [notice, setNotice] = useState<{ tone: "error" | "success"; message: string } | null>(null);
   const [filter, setFilter] = useState<ReplyGroup | "all">("all");
+  // Invites only go out once the event is published, so a draft gets "Publish and send" instead.
+  const [eventStatus, setEventStatus] = useState<string | null>(null);
   const confirm = useConfirm();
   const counts = replyCounts(guests.map((guest) => guest.reply_status));
   const shownGuests = filter === "all" ? guests : guests.filter((guest) => replyGroup(guest.reply_status) === filter);
@@ -48,9 +50,23 @@ export default function GuestsPage() {
     }
   }, [eventId]);
 
+  const fetchEventStatus = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/events/${eventId}`);
+      if (res.ok) {
+        const event: unknown = await res.json();
+        const status = (event as { status?: unknown } | null)?.status;
+        setEventStatus(typeof status === "string" ? status : null);
+      }
+    } catch {
+      // Unknown status keeps the usual Send invites button.
+    }
+  }, [eventId]);
+
   useEffect(() => {
     fetchGuests();
-  }, [fetchGuests]);
+    fetchEventStatus();
+  }, [fetchGuests, fetchEventStatus]);
 
   function handleEdit(guest: Guest) {
     setEditingGuest(guest);
@@ -65,7 +81,7 @@ export default function GuestsPage() {
   async function handleSendInvites() {
     setNotice(null);
     const pendingCount = guests.filter(
-      (g) => (g.email || g.phone) && (g.invite_status === "not_sent" || g.invite_status === "failed")
+      (g) => (g.email || g.phone) && isInviteRetryable(g)
     ).length;
 
     if (pendingCount === 0) {
@@ -158,12 +174,14 @@ export default function GuestsPage() {
     }
   }
 
-  const hasUnsent = guests.some(
-    (g) => (g.email || g.phone) && (g.invite_status === "not_sent" || g.invite_status === "failed")
-  );
+  const unsentCount = guests.filter(
+    (g) => (g.email || g.phone) && isInviteRetryable(g)
+  ).length;
+  const hasUnsent = unsentCount > 0;
+  const isDraft = eventStatus === "draft";
 
   const hasRemindable = guests.some(
-    (g) => (g.email || g.phone) && g.invite_status === "sent" && !g.reminder_sent_at
+    (g) => (g.email || g.phone) && (g.invite_status === "sent" || g.invite_status === "accepted") && !g.reminder_sent_at
   );
 
   return (
@@ -171,7 +189,7 @@ export default function GuestsPage() {
       <div className="mb-6">
         <Link
           href={`/events/${eventId}`}
-          className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to event
@@ -191,35 +209,50 @@ export default function GuestsPage() {
                 ) : (
                   <Bell className="mr-2 h-4 w-4" />
                 )}
-                Send Reminders
-              </Button>
-            )}
-            {hasUnsent && (
-              <Button variant="outline" onClick={handleSendInvites} disabled={sending}>
-                {sending ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Mail className="mr-2 h-4 w-4" />
-                )}
-                Send Invites
+                Send reminders
               </Button>
             )}
             <Button variant="outline" onClick={() => setCsvModalOpen(true)}>
               <Upload className="mr-2 h-4 w-4" />
               Import CSV
             </Button>
-            <a
-              href={`/api/events/${eventId}/guests?format=check-in-csv`}
-              download
-              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-              <Download className="mr-2 h-4 w-4" />
-              Download check-in fallback
-            </a>
-            <Button onClick={() => setModalOpen(true)}>
+            {/* Only useful once there is a list to print. */}
+            {guests.length > 0 && (
+              <a
+                href={`/api/events/${eventId}/guests?format=check-in-csv`}
+                download
+                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Download check-in fallback
+              </a>
+            )}
+            {/* One filled button: sending is the next step once guests are waiting, otherwise adding one. */}
+            <Button variant={hasUnsent ? "outline" : "default"} onClick={() => setModalOpen(true)}>
               <UserPlus className="mr-2 h-4 w-4" />
-              Add Guest
+              Add guest
             </Button>
+            {hasUnsent && isDraft && (
+              <PublishEventButton
+                eventId={eventId}
+                isPublished={false}
+                inviteCount={unsentCount}
+                onDone={() => {
+                  fetchEventStatus();
+                  fetchGuests();
+                }}
+              />
+            )}
+            {hasUnsent && !isDraft && (
+              <Button onClick={handleSendInvites} disabled={sending}>
+                {sending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Mail className="mr-2 h-4 w-4" />
+                )}
+                Send invites
+              </Button>
+            )}
           </div>
         </div>
       </div>

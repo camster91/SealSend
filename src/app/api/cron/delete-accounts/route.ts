@@ -122,9 +122,11 @@ async function deletionStatements(userId: string): Promise<Statement[]> {
       params: [userId],
     },
     {
+      // instr() matches the id or address literally; LIKE would read _ and % in an address as wildcards
+      // and delete other people's rows. A missing or empty address gives NULL, which matches nothing.
       text: `DELETE FROM rate_limit_attempts
-              WHERE key LIKE '%' || $1 || '%'
-                 OR LOWER(key) LIKE '%' || COALESCE((SELECT LOWER(email) FROM admin_users WHERE id = $1), '__none__') || '%'`,
+              WHERE instr(LOWER(key), LOWER($1)) > 0
+                 OR instr(LOWER(key), (SELECT NULLIF(LOWER(email), '') FROM admin_users WHERE id = $1)) > 0`,
       params: [userId],
     },
     { text: "DELETE FROM events WHERE user_id = $1", params: [userId] },

@@ -147,7 +147,7 @@ export function BrandSettings() {
 
   const displayName = form.senderName || form.name || "Your brand";
   const whiteLabelActive = form.whiteLabel && whiteLabelAvailable;
-  const smsPreview = `- ${form.smsSignature || form.name || "Your brand"}${whiteLabelActive ? "" : " via Seal and Send"}`;
+  const smsPreview = `- ${form.smsSignature || form.name || "Your brand"}${whiteLabelActive ? "" : " via SealSend"}`;
   const fromPreview = whiteLabelActive ? displayName : `${displayName} via SealSend`;
 
   return (

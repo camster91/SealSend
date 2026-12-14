@@ -5,7 +5,7 @@ function sanitize(text: string, maximumLength = 300): string {
   return text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "").slice(0, maximumLength);
 }
 
-export const DEFAULT_SMS_SIGNATURE = "- Sent via Seal and Send";
+export const DEFAULT_SMS_SIGNATURE = "- Sent via SealSend";
 
 /** The closing line: SealSend by default, or the workspace brand's signature. */
 function signatureLine(signature: string | undefined): string {
@@ -42,6 +42,7 @@ export function buildInviteSms(params: InviteSmsParams): string {
   }
 
   lines.push(`\nRSVP here: ${rsvpUrl}`);
+  lines.push("Reply STOP to opt out.");
   lines.push(`\n${signatureLine(params.signature)}`);
 
   return lines.join("\n");

@@ -6,7 +6,7 @@ const event='00000000-0000-4000-8000-000000000011',other='00000000-0000-4000-800
 const guest='00000000-0000-4000-8000-000000000012',response='00000000-0000-4000-8000-000000000013',actor='00000000-0000-4000-8000-000000000014';
 test('check-in accepts exactly one event-scoped identifier', () => {
   assert.equal(checkInSchema.safeParse({rsvpResponseId:response,checkedIn:true}).success,true);
-  for(const value of [{checkedIn:true},{guestId:guest,rsvpResponseId:response,checkedIn:true},{rsvpResponseId:'bad',checkedIn:true},{inviteToken:'x'.repeat(24),guestId:guest,checkedIn:true}]) assert.equal(checkInSchema.safeParse(value).success,false);
+  for(const value of [{checkedIn:true},{guestId:guest,rsvpResponseId:response,checkedIn:true},{rsvpResponseId:'bad',checkedIn:true},{inviteToken:'x'.repeat(24),guestId:guest,checkedIn:true},{inviteToken:'x'.repeat(24),rsvpResponseId:response,checkedIn:true}]) assert.equal(checkInSchema.safeParse(value).success,false);
 });
 test('public check-in persists; wrong events and linked responses stay untouched', async () => {
   const db=openTestDb();

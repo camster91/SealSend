@@ -4,6 +4,18 @@ import { isSafeRelativeUploadPath } from "@/lib/sanitize";
 import { messageAudienceSchema } from "@/lib/messages/audience";
 import { eventBriefContextSchema } from "@/lib/event-brief";
 
+/** True when Intl knows the zone; an unknown one would make dates fall back to UTC silently. */
+export function isValidTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const timeZoneSchema = z.string().min(1).max(100).refine(isValidTimeZone, "Choose a valid time zone");
+
 /** Reject javascript:/data: and require https or same-origin /uploads paths */
 export function isSafeHttpUrl(value: string): boolean {
   const trimmed = value.trim();
@@ -90,7 +102,7 @@ export const eventCreateSchema = z.object({
   ai_edit_count: z.number().int().min(0).max(100).optional(),
   event_date: z.string().optional(),
   event_end_date: z.string().optional(),
-  event_timezone: z.string().min(1).max(100).default("UTC"),
+  event_timezone: timeZoneSchema.default("UTC"),
   location_name: z.string().max(200).optional(),
   location_address: z.string().max(500).optional(),
   host_name: z.string().max(200).optional(),
@@ -128,7 +140,7 @@ export const eventCreateSchema = z.object({
 });
 
 export const eventUpdateSchema = eventCreateSchema.extend({
-  event_timezone: z.string().min(1).max(100),
+  event_timezone: timeZoneSchema,
   // A cleared date is saved as SQL NULL.
   event_date: z.string().nullable(),
   event_end_date: z.string().nullable(),
@@ -165,11 +177,17 @@ export const guestSchema = z.object({
   notes: z.string().max(500).optional().or(z.literal("")),
 });
 
+/** Same email rule as guestSchema, for checking one row at a time. */
+export function isValidGuestEmail(email: string): boolean {
+  return z.string().email().max(320).safeParse(email).success;
+}
+
 export const guestBulkSchema = z.array(
   z.object({
     name: z.string().min(1, "Guest name is required").max(200),
-    email: z.string().email().optional().or(z.literal("")),
-    phone: z.string().max(20).optional().or(z.literal("")),
+    // Checked per row in the bulk route: a bad email is dropped for that row, not the whole import.
+    email: z.string().max(320).optional().or(z.literal("")),
+    phone: z.string().max(40).optional().or(z.literal("")),
     notes: z.string().max(500).optional().or(z.literal("")),
   })
 ).min(1, "At least one guest is required").max(500, "Maximum 500 guests per import");

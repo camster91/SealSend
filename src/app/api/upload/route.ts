@@ -18,6 +18,7 @@ const MEDIA_EXT_BY_MIME: Record<string, string> = {
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;  // 10MB
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024;  // 50MB
 const MAX_AUDIO_SIZE = 10 * 1024 * 1024;  // 10MB
+const MULTIPART_OVERHEAD = 64 * 1024;
 
 export async function POST(request: NextRequest) {
   try {
@@ -39,6 +40,16 @@ export async function POST(request: NextRequest) {
 
     const requestedType = request.nextUrl.searchParams.get('type') || 'image';
     const uploadType = ['image', 'video', 'audio'].includes(requestedType) ? requestedType : 'image';
+    // formData() buffers the whole body, so turn away an oversized upload by its declared length
+    // first. The allowance covers the multipart boundaries and part headers around the file.
+    const sizeLimit = uploadType === 'video' ? MAX_VIDEO_SIZE : uploadType === 'audio' ? MAX_AUDIO_SIZE : MAX_IMAGE_SIZE;
+    const declaredLength = Number(request.headers.get('content-length'));
+    if (Number.isFinite(declaredLength) && declaredLength > sizeLimit + MULTIPART_OVERHEAD) {
+      return NextResponse.json(
+        { error: `File too large. Maximum size is ${sizeLimit / (1024 * 1024)}MB.` },
+        { status: 413 }
+      );
+    }
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
 
