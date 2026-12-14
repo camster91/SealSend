@@ -24,9 +24,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
     if ("guestId" in parsed.data) {
       problem = await matchReplyToGuest({ batch }, input, parsed.data.guestId);
     } else {
-      const event = await queryOne<{ user_id: string; tier: string }>("SELECT user_id, tier FROM events WHERE id = $1", [eventId]);
+      const event = await queryOne<{ user_id: string; tier: string; beta_guest_limit: number | null }>("SELECT user_id, tier, beta_guest_limit FROM events WHERE id = $1", [eventId]);
       if (!event) return NextResponse.json({ error: "Not found" }, { status: 404 });
-      const limit = getEffectiveEventLimits(await getUserTier(event.user_id), event.tier as EventTier).guests;
+      const limit = getEffectiveEventLimits(await getUserTier(event.user_id), event.tier as EventTier, event.beta_guest_limit).guests;
       problem = await addReplyAsGuest({ batch }, input, limit);
     }
     if (problem) return NextResponse.json({ error: problem }, { status: 409 });

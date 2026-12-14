@@ -35,7 +35,7 @@ export async function POST() {
     [auth.user.id],
   );
   if (activeSubscription) {
-    return NextResponse.json({ error: "Cancel the active subscription (or transfer workspace ownership) before scheduling account deletion." }, { status: 409 });
+    return NextResponse.json({ error: "Cancel your active plan first (SealSend Pro: Manage billing in Settings; team workspaces: team settings, or transfer ownership). You can delete your account once the plan has ended." }, { status: 409 });
   }
   const request = await queryOne<DeletionRequest>(
     `INSERT INTO account_deletion_requests (user_id, status, requested_at, scheduled_for, cancelled_at, completed_at)

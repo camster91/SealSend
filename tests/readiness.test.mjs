@@ -1572,7 +1572,7 @@ test('verified account deletion is cancellable, subscription-safe, and executed 
   assert.match(schema, /CREATE TABLE IF NOT EXISTS account_deletion_requests/);
   assert.match(route, /requireApiHost/);
   assert.match(route, /VALUES \(\$1, 'pending', \$\{SQL_NOW\}, \$\{sqlNowPlus\("\+7 days"\)\}/);
-  assert.match(route, /Cancel the active subscription/);
+  assert.match(route, /Cancel your active plan first/);
   // One guarded batch per account: still due, no paid subscription, and the planned handover still valid.
   assert.match(cron, /account_deletion_requests[\s\S]*scheduled_for <= \$\{SQL_NOW\}\)`, \[userId\], "not_due"\)/);
   assert.match(cron, /guard\(`NOT \$\{BLOCKING_SUBSCRIPTION_SQL\}`, \[userId\], "blocked"\)/);

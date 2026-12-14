@@ -78,7 +78,7 @@ Safety:
 
 **Status:** not yet run against a Stripe account (no test key was available). The key/database guards and the webhook and database parts were verified locally; the Stripe API calls were not. Run it once with Cameron's test account and record the result before marking `stripe_test_lifecycle` as passed.
 
-For a real deployment, the Stripe webhook endpoint must send `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`. Prefer endpoint API version `2026-02-25.clover` to match the SDK; older versions are still handled.
+For a real deployment, the Stripe webhook endpoint must send `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created` and `charge.dispute.closed`. A full refund or a new dispute on an Event Pass drops the event to free and removes up to its 500 SMS segments; on an SMS top-up it removes only that top-up's segments. Partial refunds change nothing. A dispute closed as won gives back what was removed. Refunds and disputes on Pro or workspace invoices change nothing locally; the subscription events that follow do. Prefer endpoint API version `2026-02-25.clover` to match the SDK; older versions are still handled.
 
 ### Still open (needs people, accounts, or legal review)
 
@@ -90,7 +90,8 @@ For a real deployment, the Stripe webhook endpoint must send `checkout.session.c
 - [ ] Physical-device accessibility checks: iOS and macOS VoiceOver, Android TalkBack, Windows NVDA.
 - [ ] Qualified reviews: privacy and terms, refund/cancellation and entitlement treatment, sales tax, CASL/TCPA.
 - [ ] Launch metrics: activation, conversion, delivery, support, and willingness-to-pay evidence.
-- [ ] A self-serve cancellation path for annual Pro. Workspace plans have one now, but Pro still needs the Stripe dashboard or a billing portal. Decide on the refund/cancellation policy before building it.
+- [ ] Annual Pro self-serve billing: Settings now shows the plan and a **Manage billing** button that opens the Stripe customer portal (`POST /api/billing/portal`). Before launch, configure the portal in the Stripe Dashboard (Settings → Billing → Customer portal) for test and live mode: allow cancelling subscriptions (at period end), updating the payment method and viewing invoices, and set the business links. Decide the refund/cancellation policy and match the portal settings to it.
+- [ ] Sales tax: `STRIPE_AUTOMATIC_TAX=true` turns on Stripe Tax for every Checkout session once Stripe Tax is set up (origin address, registrations). It stays `false` until then.
 
 ## Current production
 

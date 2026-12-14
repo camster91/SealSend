@@ -137,3 +137,15 @@ test("the Powered by badge stays on free and beta events and is removed by paid 
   assert.equal(showsPoweredByBadge("pro_annual", "free"), false);
   assert.equal(showsPoweredByBadge("free", "not-a-tier"), true);
 });
+
+test("events made during the beta keep 100 guests after the beta ends", () => {
+  assert.deepEqual(getEffectiveEventLimits("free", "free", 100), { guests: 100, responses: 100 });
+  // A bigger paid tier is never lowered by the kept beta limit.
+  assert.deepEqual(getEffectiveEventLimits("free", "event_pass", 100), { guests: 250, responses: 250 });
+  // New events (no kept limit) get normal free limits.
+  assert.deepEqual(getEffectiveEventLimits("free", "free", null), { guests: 50, responses: 50 });
+  assert.deepEqual(getEffectiveEventLimits("free", "free", 0), { guests: 50, responses: 50 });
+  // Pro and beta accounts are unaffected.
+  assert.deepEqual(getEffectiveEventLimits("pro_annual", "free", 100), { guests: 2_500, responses: 2_500 });
+  assert.deepEqual(getEffectiveEventLimits("beta", "free", null), { guests: 100, responses: 100 });
+});

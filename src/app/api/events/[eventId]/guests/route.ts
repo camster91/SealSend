@@ -123,8 +123,8 @@ export async function POST(
     if (auth.error) return auth.error;
 
     // Verify ownership
-    const event = await queryOne<{ id: string; user_id: string; tier: string }>(
-      'SELECT id, user_id, tier FROM events WHERE id = $1',
+    const event = await queryOne<{ id: string; user_id: string; tier: string; beta_guest_limit: number | null }>(
+      'SELECT id, user_id, tier, beta_guest_limit FROM events WHERE id = $1',
       [eventId]
     );
 
@@ -134,7 +134,7 @@ export async function POST(
       getUserTier(event.user_id),
       queryOne<{ count: number }>('SELECT COUNT(*) AS count FROM guests WHERE event_id = $1', [eventId]),
     ]);
-    const guestLimit = getEffectiveEventLimits(accountPlan, event.tier as EventTier).guests;
+    const guestLimit = getEffectiveEventLimits(accountPlan, event.tier as EventTier, event.beta_guest_limit).guests;
     if (Number(countRow?.count ?? 0) >= guestLimit) {
       return NextResponse.json(guestLimitError(accountPlan, event.tier, guestLimit), { status: 403 });
     }

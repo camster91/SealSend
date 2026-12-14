@@ -1,12 +1,18 @@
 import type Stripe from "stripe";
 import { ORGANIZER_PLANS, type OrganizerPlan } from "@/lib/constants";
+import type { AccountPlan } from "@/lib/entitlements";
 
 type AnnualProCheckoutInput = {
   userId: string;
   userEmail?: string | null;
+  /** Stripe customer from an earlier Pro checkout. Reused so one host keeps one customer. */
+  customerId?: string | null;
   priceId: string;
   siteUrl: string;
 };
+
+/** Where Pro checkout lands; the dashboard shows the Pro welcome for this param. */
+export const PRO_CHECKOUT_SUCCESS_PARAM = "subscribed=pro";
 
 export function isStripeKeyAllowed(secretKey = process.env.STRIPE_SECRET_KEY): boolean {
   if (!secretKey) return false;
@@ -70,19 +76,133 @@ export function toStoredSubscriptionStatus(status: Stripe.Subscription.Status): 
   return "past_due";
 }
 
-export function buildAnnualProCheckoutParams({ userId, userEmail, priceId, siteUrl }: AnnualProCheckoutInput): Stripe.Checkout.SessionCreateParams {
+// ========================================
+// STRIPE TAX
+// ========================================
+
+/** STRIPE_AUTOMATIC_TAX="true" turns on Stripe Tax for every Checkout session. Off by default. */
+export function isAutomaticTaxEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.STRIPE_AUTOMATIC_TAX?.trim().toLowerCase() === "true";
+}
+
+/**
+ * Extra Checkout params for Stripe Tax. Tax needs a billing address, so it is
+ * always collected. An existing customer gets the collected address saved back
+ * (Stripe refuses automatic tax for a customer without one otherwise).
+ */
+export function automaticTaxCheckoutParams(
+  options: { hasCustomer?: boolean } = {},
+  env: Record<string, string | undefined> = process.env,
+): Pick<Stripe.Checkout.SessionCreateParams, "automatic_tax" | "billing_address_collection" | "customer_update"> {
+  if (!isAutomaticTaxEnabled(env)) return {};
+  return {
+    automatic_tax: { enabled: true },
+    billing_address_collection: "required",
+    ...(options.hasCustomer ? { customer_update: { address: "auto", name: "auto" } } : {}),
+  };
+}
+
+export function buildAnnualProCheckoutParams({ userId, userEmail, customerId, priceId, siteUrl }: AnnualProCheckoutInput): Stripe.Checkout.SessionCreateParams {
   if (!priceId) throw new Error("Missing STRIPE_PRO_YEARLY_PRICE_ID environment variable");
 
   const metadata = { userId, tier: "pro_annual", billing: "yearly" };
+  const customer = customerId?.trim() || undefined;
   return {
     mode: "subscription",
     line_items: [{ price: priceId, quantity: 1 }],
     metadata,
     subscription_data: { metadata },
-    customer_email: userEmail ?? undefined,
-    success_url: `${siteUrl}/dashboard?upgraded=true`,
+    // Stripe takes either an existing customer or an email, never both.
+    ...(customer ? { customer } : { customer_email: userEmail ?? undefined }),
+    success_url: `${siteUrl}/dashboard?${PRO_CHECKOUT_SUCCESS_PARAM}`,
     cancel_url: `${siteUrl}/pricing`,
     allow_promotion_codes: true,
+    ...automaticTaxCheckoutParams({ hasCustomer: Boolean(customer) }),
+  };
+}
+
+// ========================================
+// ANNUAL PRO: PLAN SUMMARY AND BILLING PORTAL
+// ========================================
+
+/** Pro subscription states that still hold a paid plan (or a failed renewal being retried). */
+export const PRO_SUBSCRIPTION_LIVE_STATUSES = ["active", "trialing", "past_due"] as const;
+
+/** True when a stored Pro row means a second Pro checkout would double-bill the host. */
+export function blocksNewProCheckout(subscription: { tier?: string | null; status?: string | null } | null | undefined): boolean {
+  if (!subscription || subscription.tier !== "pro_annual") return false;
+  return (PRO_SUBSCRIPTION_LIVE_STATUSES as readonly string[]).includes(subscription.status ?? "");
+}
+
+/** An Event Pass adds nothing to an account whose Pro plan already covers every event. */
+export function canBuyEventPass(accountPlan: AccountPlan): boolean {
+  return accountPlan !== "pro_annual";
+}
+
+export function buildBillingPortalParams({ customerId, siteUrl }: { customerId: string; siteUrl: string }): Stripe.BillingPortal.SessionCreateParams {
+  const customer = customerId?.trim();
+  if (!customer) throw new Error("Missing Stripe customer for the billing portal");
+  return { customer, return_url: `${siteUrl.replace(/\/$/, "")}/settings` };
+}
+
+export type StoredProSubscription = {
+  tier: string;
+  status: string;
+  current_period_end: string | Date | null;
+  stripe_customer_id: string | null;
+  stripe_subscription_id?: string | null;
+};
+
+export type AccountPlanSummary = {
+  plan: AccountPlan;
+  label: string;
+  status: StoredSubscriptionStatus | null;
+  /** End of the current paid period (ISO), when known. */
+  periodEnd: string | null;
+  /** True when Stripe says the plan stops at periodEnd instead of renewing. Null when unknown. */
+  cancelAtPeriodEnd: boolean | null;
+  /** The host has a Stripe customer and billing is configured, so the portal can open. */
+  canManageBilling: boolean;
+};
+
+const ACCOUNT_PLAN_LABELS: Record<AccountPlan, string> = {
+  free: "Free",
+  beta: "Free beta",
+  pro_annual: "SealSend Pro",
+};
+
+function toIsoOrNull(value: string | Date | null | undefined): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function isStoredStatus(value: string | null | undefined): value is StoredSubscriptionStatus {
+  return value === "active" || value === "trialing" || value === "past_due" || value === "canceled";
+}
+
+/**
+ * What Settings shows under "Your plan". The account plan comes from
+ * getUserTier() (so BETA_MODE still reads "beta"); the stored row and an
+ * optional live Stripe read add the period end and cancellation state.
+ */
+export function summarizeAccountPlan(input: {
+  accountPlan: AccountPlan;
+  subscription: StoredProSubscription | null;
+  live?: { periodEnd?: string | null; cancelAtPeriodEnd?: boolean | null } | null;
+  billingConfigured: boolean;
+}): AccountPlanSummary {
+  const { accountPlan, subscription, live, billingConfigured } = input;
+  const proRow = subscription?.tier === "pro_annual" ? subscription : null;
+  const status = proRow && isStoredStatus(proRow.status) ? proRow.status : null;
+  const showsPeriod = status !== null && status !== "canceled";
+  return {
+    plan: accountPlan,
+    label: ACCOUNT_PLAN_LABELS[accountPlan],
+    status,
+    periodEnd: showsPeriod ? toIsoOrNull(live?.periodEnd ?? proRow?.current_period_end) : null,
+    cancelAtPeriodEnd: showsPeriod ? live?.cancelAtPeriodEnd ?? null : null,
+    canManageBilling: billingConfigured && Boolean(subscription?.stripe_customer_id?.trim()),
   };
 }
 
@@ -183,6 +303,7 @@ export function buildOrganizerCheckoutParams({ organizationId, userId, userEmail
     success_url: `${siteUrl}/settings/team?upgraded=${plan}`,
     cancel_url: `${siteUrl}/settings/team?checkout=cancelled`,
     allow_promotion_codes: true,
+    ...automaticTaxCheckoutParams(),
   };
 }
 

@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS events (
   organization_id TEXT,
   brand_id TEXT,
   client_id TEXT,
+  beta_guest_limit INTEGER,
   CHECK ((status IN ('draft', 'published', 'archived'))),
   CHECK ((tier IN ('free', 'event_pass', 'silver', 'gold', 'platinum', 'diamond', 'standard', 'premium'))),
   FOREIGN KEY (brand_id) REFERENCES brands(id) ON DELETE SET NULL,

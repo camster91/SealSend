@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { EventActionsMenu } from '@/components/dashboard/EventActionsMenu';
 import { UsageStats } from '@/components/dashboard/UsageStats';
 import { UpgradeSuccessToast } from '@/components/events/UpgradeSuccessToast';
+import { ProWelcomeToast } from '@/components/dashboard/ProWelcomeToast';
 import { EventSearchFilter } from '@/components/dashboard/EventSearchFilter';
 import { getUserTier } from '@/lib/subscription';
 import { BetaFeedback } from '@/components/dashboard/BetaFeedback';
@@ -18,7 +19,7 @@ import { SealMark } from '@/components/layout/Logo';
 import { Calendar, MapPin, Plus } from 'lucide-react';
 
 interface DashboardPageProps {
-  searchParams: Promise<{ upgraded?: string; plan?: string }>;
+  searchParams: Promise<{ upgraded?: string; plan?: string; subscribed?: string }>;
 }
 
 const COLLABORATION_ROLE_LABELS: Record<string, string> = {
@@ -35,7 +36,7 @@ const COLLABORATION_ROLE_RANK: Record<string, number> = {
 };
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
-  const { upgraded, plan } = await searchParams;
+  const { upgraded, plan, subscribed } = await searchParams;
   const user = await getCurrentUser();
   
   // Redirect to login if no user
@@ -335,6 +336,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </details>
         <BetaFeedback />
         {upgraded === 'true' && <UpgradeSuccessToast />}
+        {subscribed === 'pro' && <ProWelcomeToast />}
       </div>
     </div>
   );
