@@ -51,6 +51,8 @@ const PLAIN_VALUES = {
   EMAIL_DAILY_LIMIT_PER_ACCOUNT: "300",
   // Outbound SMS (sign-in codes and guest texts) only to these ISO countries (src/lib/sms-country.ts).
   SMS_ALLOWED_COUNTRIES: "US,CA",
+  // Max SMS segments per account per UTC day, on every plan including beta (src/lib/sms-guard.ts).
+  SMS_DAILY_SEGMENT_CAP: "300",
   EMAIL_ESTIMATED_COST_MICROS: "1000",
   SMS_ESTIMATED_COST_MICROS: "10000",
   ALERT_DELIVERY_COOLDOWN_SECONDS: "300",

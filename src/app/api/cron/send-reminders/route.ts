@@ -16,6 +16,7 @@ import { getUserTier } from "@/lib/subscription";
 import { countSmsSegments } from "@/lib/messages/cost-estimate";
 import { randomUUID } from "node:crypto";
 import { isSmsMetered, releaseSmsReservation, reserveSmsSegments } from "@/lib/sms-allowance";
+import { guardGuestSms } from "@/lib/sms-guard";
 import { emailBrand, getEventBranding, smsSignature } from "@/lib/brands";
 import { REMINDER_TARGET_SQL } from "@/lib/reminder-targets";
 import { getGuestEmailSender, guestEmailCompliance, guestEmailSendOptions } from "@/lib/guest-email";
@@ -318,6 +319,7 @@ export async function GET(request: NextRequest) {
                 } else {
                   try {
                     assertApprovedRecipient(phoneValidation.formatted);
+                    await guardGuestSms({ to: phoneValidation.formatted, body: smsBody, ownerUserId: event.user_id });
                     const twilioClient = getTwilioClient();
                     const result = await twilioClient.messages.create({
                       body: smsBody,

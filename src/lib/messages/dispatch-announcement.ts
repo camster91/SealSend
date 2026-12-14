@@ -11,6 +11,7 @@ import { reserveEmailQuota } from "@/lib/email-quota";
 import { getCommunicationSuppressions, isCommunicationSuppressed } from "@/lib/communication-suppressions";
 import { countSmsSegments } from "@/lib/messages/cost-estimate";
 import { isSmsMetered, releaseSmsReservation, reserveSmsSegments } from "@/lib/sms-allowance";
+import { guardGuestSms } from "@/lib/sms-guard";
 import { getUserTier } from "@/lib/subscription";
 import { emailBrand, getEventBranding, smsSignature } from "@/lib/brands";
 import { getGuestEmailSender, guestEmailCompliance, guestEmailSendOptions } from "@/lib/guest-email";
@@ -123,6 +124,7 @@ export async function dispatchAnnouncement(announcementId: string) {
         assertApprovedRecipient(phone.formatted);
         const body = buildAnnouncementSms({ signature: smsSignature(branding), guestName: delivery.name, eventTitle: announcement.title, subject: announcement.subject, message: announcement.message, rsvpUrl });
         const segments = countSmsSegments(body);
+        await guardGuestSms({ to: phone.formatted, body, ownerUserId: announcement.user_id });
         const reservationRef = smsMetered ? `reserve:announcement:${delivery.id}` : null;
         if (smsMetered && reservationRef) {
           const reserved = await reserveSmsSegments(announcement.event_id, segments, reservationRef);
