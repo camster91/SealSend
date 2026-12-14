@@ -165,6 +165,7 @@ export default async function PublicEventPage({ params, searchParams }: Props) {
                   inviteGuestId={inviteGuest?.id}
                   inviteGuestName={inviteGuest?.name}
                   inviteGuestEmail={inviteGuest?.email}
+                  showMakeYourOwn={showBadge}
                 />
             </AnimatedSection>
 
