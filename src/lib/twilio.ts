@@ -3,6 +3,8 @@
  * fetch, so it runs on Node and on Cloudflare Workers (the twilio SDK does not).
  */
 
+import { assertSmsCountryAllowed } from "@/lib/sms-country";
+
 const TWILIO_API_BASE = "https://api.twilio.com/2010-04-01";
 
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
@@ -82,8 +84,20 @@ export function getTwilioClient(): TwilioClient {
   }
 
   const signature = `${credentials.accountSid}:${credentials.username}:${credentials.password}`;
-  if (cached?.signature !== signature) cached = { signature, client: createTwilioClient(credentials) };
+  if (cached?.signature !== signature) cached = { signature, client: withSmsCountryAllowlist(createTwilioClient(credentials)) };
   return cached.client;
+}
+
+/** Backstop: whatever path sends, no SMS leaves for a country outside SMS_ALLOWED_COUNTRIES. */
+export function withSmsCountryAllowlist(client: TwilioClient): TwilioClient {
+  return {
+    messages: {
+      async create(params) {
+        assertSmsCountryAllowed(params.to);
+        return client.messages.create(params);
+      },
+    },
+  };
 }
 
 export function getTwilioSendOptions(): { messagingServiceSid?: string; from?: string; statusCallback?: string } {

@@ -177,11 +177,17 @@ export const guestSchema = z.object({
   notes: z.string().max(500).optional().or(z.literal("")),
 });
 
+/** Same email rule as guestSchema, for checking one row at a time. */
+export function isValidGuestEmail(email: string): boolean {
+  return z.string().email().max(320).safeParse(email).success;
+}
+
 export const guestBulkSchema = z.array(
   z.object({
     name: z.string().min(1, "Guest name is required").max(200),
-    email: z.string().email().optional().or(z.literal("")),
-    phone: z.string().max(20).optional().or(z.literal("")),
+    // Checked per row in the bulk route: a bad email is dropped for that row, not the whole import.
+    email: z.string().max(320).optional().or(z.literal("")),
+    phone: z.string().max(40).optional().or(z.literal("")),
     notes: z.string().max(500).optional().or(z.literal("")),
   })
 ).min(1, "At least one guest is required").max(500, "Maximum 500 guests per import");

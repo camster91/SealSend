@@ -16,6 +16,7 @@ import { getUserTier } from "@/lib/subscription";
 import { countSmsSegments } from "@/lib/messages/cost-estimate";
 import { randomUUID } from "node:crypto";
 import { isSmsMetered, releaseSmsReservation, reserveSmsSegments } from "@/lib/sms-allowance";
+import { guardGuestSms } from "@/lib/sms-guard";
 import { emailBrand, getEventBranding, smsSignature } from "@/lib/brands";
 import { REMINDER_TARGET_SQL } from "@/lib/reminder-targets";
 import { claimRemindersStatement, releaseRemindersStatement, reminderClaimOutcome, REMINDER_MAX_ATTEMPTS } from "@/lib/reminder-retry";
@@ -136,7 +137,7 @@ export async function GET(request: NextRequest) {
     for (const event of events) {
       console.log(`[CRON] Processing event ${event.id}`);
 
-      // Fetch guests who were actually invited (invite_status = 'sent'), have
+      // Fetch guests who were actually invited (invite_status 'sent' or 'accepted'), have
       // not been reminded yet, have not declined, and have an email or phone.
       // Never-invited guests must not get a reminder for an invitation they
       // never received.
@@ -326,6 +327,7 @@ export async function GET(request: NextRequest) {
                 } else {
                   try {
                     assertApprovedRecipient(phoneValidation.formatted);
+                    await guardGuestSms({ to: phoneValidation.formatted, body: smsBody, ownerUserId: event.user_id });
                     const twilioClient = getTwilioClient();
                     const result = await twilioClient.messages.create({
                       body: smsBody,

@@ -1,6 +1,9 @@
 export type GuestCsvEntry = {
   name: string;
   email: string;
+  /** Only set when the CSV has a phone or notes value for the row. */
+  phone?: string;
+  notes?: string;
 };
 
 export type GuestCsvIssue = {
@@ -65,10 +68,24 @@ function parseCsvRows(input: string): Array<{ row: number; cells: string[] }> {
   return rows;
 }
 
-function isHeader(cells: string[]): boolean {
-  const first = cells[0]?.trim().toLowerCase();
-  const second = cells[1]?.trim().toLowerCase();
-  return (first === "name" || first === "guest name") && second === "email";
+type Columns = { name: number; email: number; phone: number; notes: number };
+
+/** Without a header row, columns are read in this order. */
+const DEFAULT_COLUMNS: Columns = { name: 0, email: 1, phone: 2, notes: 3 };
+
+const HEADER_NAMES: Record<keyof Columns, string[]> = {
+  name: ["name", "guest name", "full name"],
+  email: ["email", "e-mail", "email address", "e-mail address"],
+  phone: ["phone", "phone number", "mobile", "cell", "cell phone", "mobile phone"],
+  notes: ["notes", "note", "comments"],
+};
+
+/** Reads the header row, in any column order. Undefined when the row isn't a header. */
+function headerColumns(cells: string[]): Columns | undefined {
+  const labels = cells.map((cell) => cell.trim().toLowerCase());
+  const find = (key: keyof Columns) => labels.findIndex((label) => HEADER_NAMES[key].includes(label));
+  const columns: Columns = { name: find("name"), email: find("email"), phone: find("phone"), notes: find("notes") };
+  return columns.name >= 0 ? columns : undefined;
 }
 
 export function parseGuestCsv(
@@ -83,10 +100,16 @@ export function parseGuestCsv(
   );
   const importedEmails = new Set<string>();
 
+  const header = rows.length > 0 ? headerColumns(rows[0].cells) : undefined;
+  const columns = header ?? DEFAULT_COLUMNS;
+  const cell = (cells: string[], at: number) => (at >= 0 ? cells[at]?.trim() ?? "" : "");
+
   for (const [index, row] of rows.entries()) {
-    if (index === 0 && isHeader(row.cells)) continue;
-    const name = row.cells[0]?.trim() ?? "";
-    const email = row.cells[1]?.trim().toLowerCase() ?? "";
+    if (index === 0 && header) continue;
+    const name = cell(row.cells, columns.name);
+    const email = cell(row.cells, columns.email).toLowerCase();
+    const phone = cell(row.cells, columns.phone);
+    const notes = cell(row.cells, columns.notes);
 
     if (!name) {
       issues.push({ row: row.row, message: "Guest name is required." });
@@ -105,11 +128,44 @@ export function parseGuestCsv(
       continue;
     }
 
-    guests.push({ name, email });
+    guests.push({ name, email, ...(phone ? { phone } : {}), ...(notes ? { notes } : {}) });
     if (email) importedEmails.add(email);
   }
 
   return { guests, issues };
+}
+
+type PhoneCheck = (phone: string) => { valid: boolean; formatted?: string; error?: string };
+
+/**
+ * Server side of a bulk import: one bad email or phone drops that value for its row, with a
+ * warning, instead of rejecting the whole import.
+ */
+export function normalizeGuestImportRows(
+  rows: Array<{ name: string; email?: string; phone?: string; notes?: string }>,
+  checkPhone: PhoneCheck,
+  checkEmail: (email: string) => boolean = (email) => EMAIL_PATTERN.test(email),
+): { guests: NormalizedGuestImport[]; errors: Array<{ index: number; message: string }> } {
+  const errors: Array<{ index: number; message: string }> = [];
+  const guests = rows.map((row, index) => {
+    const name = row.name.trim();
+    let email = row.email?.toLowerCase().trim() || null;
+    if (email && !checkEmail(email)) {
+      errors.push({ index, message: `Invalid email for ${name}, added without it` });
+      email = null;
+    }
+    let phone: string | null = null;
+    if (row.phone?.trim()) {
+      const result = checkPhone(row.phone);
+      if (result.valid && result.formatted) {
+        phone = result.formatted;
+      } else {
+        errors.push({ index, message: `Invalid phone number for ${name}: ${result.error ?? "Invalid phone number"}` });
+      }
+    }
+    return { name, email, phone, notes: row.notes?.trim() || null };
+  });
+  return { guests, errors };
 }
 
 export function deduplicateGuestImport(
