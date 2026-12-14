@@ -4,11 +4,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
+import type { InviteSendResult } from "@/lib/publish-invites";
 
 const BUTTON = "inline-flex min-h-11 items-center justify-center rounded-[10px] px-5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2";
 
-/** Shown once an invite goes live: the seal presses in, then the host copies the link or invites guests. */
-export function PublishedCelebration({ eventId, slug }: { eventId: string; slug: string }) {
+/**
+ * Shown once an invite goes live: the seal presses in, says how the invites went (when Publish
+ * sent them), then the host sees who's coming or copies the link.
+ */
+export function PublishedCelebration({ eventId, slug, invites }: { eventId: string; slug: string; invites?: InviteSendResult }) {
   const reduceMotion = useReducedMotion();
   const [copied, setCopied] = useState("");
 
@@ -33,10 +37,15 @@ export function PublishedCelebration({ eventId, slug }: { eventId: string; slug:
       <div>
         <h1 className="font-display text-3xl text-ink">Your invite is live</h1>
         <p className="mt-2 break-all text-base text-muted-foreground">{`/e/${slug}`}</p>
+        {invites && (
+          <p role={invites.tone === "error" ? "alert" : "status"} className={`mt-3 text-base font-medium ${invites.tone === "error" ? "text-red-700" : "text-ink"}`}>
+            {invites.summary}
+          </p>
+        )}
       </div>
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:justify-center">
+        <Link href={`/events/${eventId}/guests`} className={`${BUTTON} bg-ink text-white`}>See who&apos;s coming</Link>
         <button type="button" onClick={() => void copyLink()} className={`${BUTTON} border border-ink bg-white text-ink`}>Copy link</button>
-        <Link href={`/events/${eventId}/guests`} className={`${BUTTON} bg-ink text-white`}>Invite guests</Link>
       </div>
       <p aria-live="polite" className="text-sm font-medium text-ink empty:hidden">{copied}</p>
       <Link href={`/events/${eventId}`} className="inline-flex min-h-11 items-center text-sm text-ink underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink">

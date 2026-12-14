@@ -174,7 +174,11 @@ test("publish sends to uninvited guests through the guest list's send route, wit
   assert.equal(calls[0].url, "/api/events/evt_1/send-invites");
   assert.equal(calls[0].init?.method, "POST");
   assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { contactConfirmed: true });
-  assert.deepEqual(result, { tone: "success", message: "Your invite is live. 2 emails sent, 1 text sent." });
+  assert.deepEqual(result, {
+    tone: "success",
+    message: "Your invite is live. 2 emails sent, 1 text sent.",
+    summary: "Invites sent to 3 guests.",
+  });
 });
 
 test("a refused or failed send keeps the event live and says what to do next", async () => {
@@ -186,6 +190,15 @@ test("a refused or failed send keeps the event live and says what to do next", a
   assert.equal((await sendInvitesAfterPublish("evt_1", offline)).tone, "error");
   assert.equal(describeInviteSend(true, { sent: 1, failed: 1 }).tone, "error");
   assert.equal(describeInviteSend(true, { sent: 0, failed: 0 }).tone, "error");
+});
+
+test("the live screen says how many guests got an invite, in one line", () => {
+  assert.equal(describeInviteSend(true, { sent: 12, sms_sent: 3, guests_sent: 12, guests_failed: 0 }).summary, "Invites sent to 12 guests.");
+  assert.equal(
+    describeInviteSend(true, { sent: 9, failed: 3, guests_sent: 9, guests_failed: 3 }).summary,
+    "Invites sent to 9 guests. 3 couldn't be sent — check the guest list.",
+  );
+  assert.match(describeInviteSend(false, { error: "Daily email limit reached." }).summary, /^The invites weren't sent\. Daily email limit reached\./);
 });
 
 test("both Publish buttons confirm first and send only after the publish route succeeds", async () => {

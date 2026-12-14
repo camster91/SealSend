@@ -113,3 +113,20 @@ test('concurrent replies keep the plan limit, capacity and one response per gues
     assert.equal((await db.query('SELECT * FROM rsvp_responses WHERE guest_id = $1', [guest])).length, 1);
   } finally { db.handle.close(); }
 });
+test('a past event takes no new replies and no edits', async () => {
+  const { db, save } = await fixture();
+  try {
+    await db.query("UPDATE events SET event_date=strftime('%Y-%m-%dT%H:%M:%fZ','now','+1 hours') WHERE id=$1", [event]);
+    await save(null, token, input('attending', 1), 100);
+    // Started but not ended yet: still open.
+    await db.query("UPDATE events SET event_date=strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hours'), event_end_date=strftime('%Y-%m-%dT%H:%M:%fZ','now','+1 hours') WHERE id=$1", [event]);
+    await save(null, token, input('maybe', 1), 100);
+    await db.query("UPDATE events SET event_end_date=strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 seconds') WHERE id=$1", [event]);
+    await assert.rejects(save(null, token, input('not_attending'), 100), /event has ended/);
+    await assert.rejects(save(guest, undefined, input('attending'), 100), /event has ended/);
+    // No end time: the event is over once it starts.
+    await db.query("UPDATE events SET event_date=strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 seconds'), event_end_date=NULL WHERE id=$1", [event]);
+    await assert.rejects(save(null, 'b'.repeat(43), input('attending'), 100), /event has ended/);
+    assert.equal((await db.query<{ status: string }>('SELECT status FROM rsvp_responses'))[0].status, 'maybe');
+  } finally { db.handle.close(); }
+});

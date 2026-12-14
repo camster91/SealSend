@@ -69,8 +69,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       `SELECT g.id, g.name, g.email, g.phone, g.invite_status, g.invite_token, g.reminder_sent_at, g.phone_invalid_at,
               (SELECT r.status FROM rsvp_responses r WHERE r.guest_id = g.id ORDER BY r.updated_at DESC NULLS LAST LIMIT 1) AS rsvp_status
        FROM guests g
-       WHERE g.event_id = $1 AND g.invite_status = $2 AND g.reminder_sent_at IS NULL`,
-      [eventId, 'sent']
+       WHERE g.event_id = $1 AND g.invite_status IN ('sent', 'accepted') AND g.reminder_sent_at IS NULL`,
+      [eventId]
     );
     const guests = candidates.filter((guest) => isReminderTarget(guest, guest.rsvp_status));
 
@@ -114,7 +114,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     // Atomically claim target guests before sending so concurrent requests cannot double-remind.
     const claimedRows = await query<{ id: string }>(
       `UPDATE guests SET reminder_sent_at = ${SQL_NOW}, updated_at = ${SQL_NOW}
-        WHERE event_id = $1 AND invite_status = 'sent' AND reminder_sent_at IS NULL
+        WHERE event_id = $1 AND invite_status IN ('sent', 'accepted') AND reminder_sent_at IS NULL
           AND id IN (SELECT value FROM json_each($2))
         RETURNING id`,
       [eventId, sendableGuests.map((g) => g.id)],

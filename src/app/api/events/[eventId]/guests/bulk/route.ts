@@ -3,11 +3,11 @@ import { recordActivationEventSafely } from "@/lib/analytics/activation-events";
 import { requireEventPermission } from '@/lib/auth/event-api-access';
 import { batch, query, queryOne } from "@/lib/db/client";
 import { abortCode, guard, type Statement } from "@/lib/db/sqlite-dialect";
-import { guestBulkSchema } from "@/lib/validations";
+import { guestBulkSchema, isValidGuestEmail } from "@/lib/validations";
 import { validateAndFormatPhone } from "@/lib/phone-validation";
 import { getEffectiveEventLimits, type EventTier } from "@/lib/entitlements";
 import { getUserTier } from "@/lib/subscription";
-import { deduplicateGuestImport, type NormalizedGuestImport } from "@/lib/guest-import";
+import { deduplicateGuestImport, normalizeGuestImportRows } from "@/lib/guest-import";
 
 type RouteParams = { params: Promise<{ eventId: string }> };
 
@@ -40,33 +40,12 @@ export async function POST(request: Request, { params }: RouteParams) {
       [eventId]
     );
 
-    const validationErrors: Array<{ index: number; message: string }> = [];
-
-    const normalizedGuests = parsed.data
-      .map((g, index) => {
-        // Validate phone number format
-        let formattedPhone = g.phone || null;
-        if (g.phone) {
-          const phoneValidation = validateAndFormatPhone(g.phone);
-          if (!phoneValidation.valid) {
-            validationErrors.push({
-              index,
-              message: `Invalid phone number for ${g.name}: ${phoneValidation.error}`,
-            });
-            // Still accept the guest, but without the invalid phone
-            formattedPhone = null;
-          } else {
-            formattedPhone = phoneValidation.formatted!;
-          }
-        }
-
-        return {
-          name: g.name.trim(),
-          email: g.email?.toLowerCase().trim() || null,
-          phone: formattedPhone,
-          notes: g.notes?.trim() || null,
-        };
-      }) satisfies NormalizedGuestImport[];
+    // A bad email or phone on one row drops that value for the row, with a warning.
+    const { guests: normalizedGuests, errors: validationErrors } = normalizeGuestImportRows(
+      parsed.data,
+      (phone) => validateAndFormatPhone(phone),
+      isValidGuestEmail,
+    );
     const { accepted, duplicates } = deduplicateGuestImport(normalizedGuests, existingGuests);
     const guests = accepted.map((guest) => ({
       ...guest,

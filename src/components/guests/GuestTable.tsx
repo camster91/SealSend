@@ -7,6 +7,7 @@ import { Trash2, Edit2 } from "lucide-react";
 import type { Guest, InviteStatus } from "@/types/database";
 import { useConfirm, useToast } from "@/components/ui/Feedback";
 import { replyGroup } from "@/lib/reply-groups";
+import { isInviteRetryable } from "@/lib/publish-invites";
 
 const REPLY_BADGE = {
   yes: { label: "Yes", variant: "success" },
@@ -17,7 +18,10 @@ const REPLY_BADGE = {
 
 const inviteBadge: Record<InviteStatus, { label: string; variant: "secondary" | "success" | "destructive" }> = {
   not_sent: { label: "Not Sent", variant: "secondary" },
+  pending: { label: "Sending", variant: "secondary" },
   sent: { label: "Sent", variant: "success" },
+  // The guest opened their invite link; to the host it is still a sent invite.
+  accepted: { label: "Sent", variant: "success" },
   failed: { label: "Failed", variant: "destructive" },
 };
 
@@ -89,7 +93,9 @@ export function GuestTable({ guests, emptyMessage = "No guests added yet", event
         render: (item) => {
           const guest = item as Guest;
           if (!guest.email && !guest.phone) return <span className="text-muted-foreground">—</span>;
-          const badge = inviteBadge[guest.invite_status] || inviteBadge.not_sent;
+          // A send that died part-way leaves 'pending'; once it's stale it can be sent again.
+          const status = guest.invite_status === "pending" && isInviteRetryable(guest) ? "failed" : guest.invite_status;
+          const badge = inviteBadge[status] || inviteBadge.not_sent;
           return <Badge variant={badge.variant}>{badge.label}</Badge>;
         },
       },

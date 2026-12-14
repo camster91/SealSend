@@ -69,14 +69,32 @@ function parseFrom(from: string): string | { email: string; name?: string } {
   return name ? { email: match[2].trim(), name } : match[2].trim();
 }
 
-function htmlToText(html: string): string {
-  return html
-    .replace(/<style[\s\S]*?<\/style>/gi, '')
+const decodeEntities = (value: string) => value
+  .replace(/&nbsp;/g, ' ')
+  .replace(/&lt;/g, '<')
+  .replace(/&gt;/g, '>')
+  .replace(/&quot;/g, '"')
+  .replace(/&middot;/g, '·')
+  .replace(/&mdash;/g, '—')
+  .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => String.fromCodePoint(parseInt(code, 16)))
+  .replace(/&amp;/g, '&');
+
+/** Plain-text part for an HTML email. Links stay usable as "label (url)". */
+export function htmlToText(html: string): string {
+  return decodeEntities(html
+    .replace(/<(style|head|script)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<a\b[^>]*?href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href: string, inner: string) => {
+      const label = inner.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+      const url = href.replace(/&amp;/g, '&');
+      return !label || label === url ? url : `${label} (${url})`;
+    })
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|h[1-6]|li|tr)>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
+    .replace(/<\/(p|div|h[1-6]|li|tr|td|table)>/gi, '\n')
+    .replace(/<[^>]+>/g, ''))
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
@@ -87,6 +105,7 @@ export async function sendEmail(params: SendEmailParams): Promise<{ id: string }
   }
 
   const fromEmail = params.from || process.env.FROM_EMAIL;
+  const text = params.text ?? htmlToText(params.html);
 
   if (isMailgunConfigured()) {
     if (!fromEmail) throw new Error('FROM_EMAIL not configured');
@@ -95,7 +114,7 @@ export async function sendEmail(params: SendEmailParams): Promise<{ id: string }
       to: params.to,
       subject: params.subject,
       html: params.html,
-      text: params.text,
+      text,
       replyTo: params.replyTo,
       headers: params.headers,
     });
@@ -109,7 +128,7 @@ export async function sendEmail(params: SendEmailParams): Promise<{ id: string }
       to: params.to,
       subject: params.subject,
       html: params.html,
-      text: params.text ?? htmlToText(params.html),
+      text,
       ...(params.replyTo ? { replyTo: params.replyTo } : {}),
       ...(params.headers ? { headers: params.headers } : {}),
     });
