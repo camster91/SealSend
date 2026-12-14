@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
+import { BETA_MODE } from "@/lib/constants";
 
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://sealsend.app";
 export const SITE_NAME = "SealSend";
 export const DEFAULT_TITLE = "SealSend: Online Invitations with RSVP Tracking & Check-in";
-export const DEFAULT_DESCRIPTION =
+export const BETA_DEFAULT_DESCRIPTION =
   "Create online invitations, share a link, collect every reply, and check guests in from your phone. Free beta: one event, up to 100 guests.";
+export const PAID_DEFAULT_DESCRIPTION =
+  "Create online invitations, share a link, collect every reply, and check guests in from your phone. Free for one event up to 50 guests.";
+export function defaultDescription(betaMode: boolean = BETA_MODE) {
+  return betaMode ? BETA_DEFAULT_DESCRIPTION : PAID_DEFAULT_DESCRIPTION;
+}
+export const DEFAULT_DESCRIPTION = defaultDescription();
 
 // One static Open Graph card for every page (public/brand/og.jpg, 1200x630).
 export const OG_IMAGE = {

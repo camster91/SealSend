@@ -58,7 +58,7 @@ test('every page folder is deliberately public or private', async () => {
     for (const child of await readdir(`src/app/${entry.name}`, { withFileTypes: true })) if (child.isDirectory()) top.add(child.name);
   }
   const open = ['api', 'callback', 'client', 'e', 'forgot-password', 'how-it-works', 'install', 'invite', 'login', 'pricing',
-    'privacy', 'signup', 'support', 'templates', 'terms', 'unsubscribe', 'uploads', 'use-cases'];
+    'privacy', 'refunds', 'signup', 'support', 'templates', 'terms', 'unsubscribe', 'uploads', 'use-cases'];
   for (const name of top) assert.ok(open.includes(name) !== needsSignIn(`/${name}`), `${name}: add it to the private list or this open list`);
 });
 
@@ -77,12 +77,15 @@ test('home is short and says what happens with a second event', async () => {
   const sections = home.slice(home.indexOf('return (')).match(/<[A-Z]\w+/g)!.filter((tag) => tag !== '<JsonLd');
   assert.ok(sections.length <= 6, sections.join(' '));
   assert.match(await read('src/components/pricing/PricingFAQ.tsx'), /archive/i);
-  assert.match(home, /archive/i);
+  assert.match(home, /homeFaqs\(\)/);
+  assert.match(await read('src/components/marketing/home-faqs.ts'), /archive/i);
 });
 
 test('marketing does not promise texts or emails while they are switched off', async () => {
   const files = [
-    ...(await readdir('src/components/marketing')).map((name) => `src/components/marketing/${name}`),
+    ...(await readdir('src/components/marketing', { recursive: true, withFileTypes: true }))
+      .filter((entry) => entry.isFile())
+      .map((entry) => `${entry.parentPath}/${entry.name}`),
     'src/app/(marketing)/page.tsx', 'src/app/(marketing)/how-it-works/page.tsx', 'src/app/(marketing)/use-cases/page.tsx',
     'src/lib/use-case-content.ts',
   ];

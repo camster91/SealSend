@@ -1,3 +1,6 @@
+import { BETA_MODE } from "@/lib/constants";
+import { PAID_CAPACITY_ANSWER } from "@/lib/pricing-copy";
+
 export interface UseCaseData {
   slug: string;
   /** Short name for cards, menus and breadcrumbs. */
@@ -17,8 +20,15 @@ export interface UseCaseData {
   keywords: string[];
 }
 
-const betaCapacityAnswer =
+export const BETA_CAPACITY_ANSWER =
   "SealSend is free during the beta: one active event at a time, with up to 100 guests. When an event is over, archive it and start the next one.";
+
+/** What the use-case pages say about cost and capacity, for the beta or the paid launch. */
+export function capacityAnswer(betaMode: boolean = BETA_MODE) {
+  return betaMode ? BETA_CAPACITY_ANSWER : PAID_CAPACITY_ANSWER;
+}
+
+const costAndCapacityAnswer = capacityAnswer();
 
 export const USE_CASES: Record<string, UseCaseData> = {
   "birthday-parties": {
@@ -39,7 +49,7 @@ export const USE_CASES: Record<string, UseCaseData> = {
       { icon: "Calendar", title: "Easy to remember", description: "Guests can add the party to their calendar, with the time and address filled in." },
     ],
     faqs: [
-      { question: "What does it cost?", answer: betaCapacityAnswer },
+      { question: "What does it cost?", answer: costAndCapacityAnswer },
       { question: "Do parents need to sign up to reply?", answer: "No. They open the link and reply, with no account or app." },
       { question: "Can I share it in a group chat?", answer: "Yes. Every event has a link you can paste anywhere." },
       { question: "What if plans change?", answer: "Change the details on your event. The same link shows guests the new plan, so let them know to look again." },
@@ -65,7 +75,7 @@ export const USE_CASES: Record<string, UseCaseData> = {
       { icon: "Calendar", title: "Set up the next one faster", description: "Start the next event from the last one, choose a new schedule, and decide whether to keep the guest list." },
     ],
     faqs: [
-      { question: "We meet every month. How many events can we run?", answer: betaCapacityAnswer },
+      { question: "We meet every month. How many events can we run?", answer: costAndCapacityAnswer },
       { question: "Do members need an account?", answer: "No. They open the link and reply, with no account or app." },
       { question: "Can several organizers help?", answer: "Yes. Invite co-hosts, or helpers who only check people in." },
       { question: "Can we sell tickets or collect donations?", answer: "No. SealSend is for invitations, replies and check-in." },
@@ -91,7 +101,7 @@ export const USE_CASES: Record<string, UseCaseData> = {
       { icon: "Users", title: "Hand the door to a friend", description: "Invite a co-host, and let someone check guests in from their phone on the day." },
     ],
     faqs: [
-      { question: "How many guests can I invite?", answer: betaCapacityAnswer },
+      { question: "How many guests can I invite?", answer: costAndCapacityAnswer },
       { question: "Do guests need an app or an account?", answer: "No. They open the link and reply, with nothing to install." },
       { question: "Can I import my guest list?", answer: "Yes. Upload a CSV file, or add guests one at a time." },
       { question: "Can guests tell me about allergies and plus-ones?", answer: "Yes. Turn on those questions, and add your own." },

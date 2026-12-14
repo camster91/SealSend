@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { BETA_MODE } from "@/lib/constants";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://sealsend.app";
 
@@ -70,5 +71,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "yearly",
       priority: 0.3,
     },
+    // The refund policy only exists once paid plans are on sale.
+    ...(BETA_MODE
+      ? []
+      : [{ url: `${SITE_URL}/refunds`, lastModified: new Date(), changeFrequency: "yearly" as const, priority: 0.3 }]),
   ];
 }

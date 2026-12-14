@@ -1,5 +1,7 @@
 import FaqList from "@/components/marketing/FaqList";
-import { BETA_MODE } from "@/lib/constants";
+import { BETA_MODE, EVENT_PASS } from "@/lib/constants";
+import { SUPPORT_EMAIL } from "@/lib/legal";
+import { EVENT_PASS_PRICE, PRO_GUESTS, PRO_PRICE, SMS_TOP_UP_LABEL } from "@/lib/pricing-copy";
 
 const betaFaqs = [
   {
@@ -33,7 +35,7 @@ const paidFaqs = [
   {
     question: "What is the difference between an event upgrade and annual Pro?",
     answer:
-      "An Event Pass is a one-time upgrade for a single event: up to 250 guests, 500 SMS segments (add 200 more for $5 if you need them), every event feature, and no SealSend badge. Annual Pro covers unlimited events for one year, with up to 2,500 guests per event.",
+      `An Event Pass is a one-time upgrade for a single event (${EVENT_PASS_PRICE} USD): up to ${EVENT_PASS.guestsPerEvent} guests, ${EVENT_PASS.smsSegmentsIncluded} SMS segments (add ${SMS_TOP_UP_LABEL} if you need them), every event feature, and no SealSend badge. Annual Pro (${PRO_PRICE} USD a year) covers unlimited events for one year, with up to ${PRO_GUESTS} guests per event.`,
   },
   {
     question: "What happens when I hit my event or guest limit?",
@@ -48,16 +50,41 @@ const paidFaqs = [
   {
     question: "How many events can I create for free?",
     answer:
-      "A free account can create one event for up to 50 guests, with email invitations. Annual Pro allows unlimited events during the active subscription.",
+      "A free account has one active event at a time, for up to 50 guests, with email invitations. When it is over, archive it to start the next one. Annual Pro allows unlimited events during the active subscription.",
   },
   {
     question: "What payment methods do you accept?",
     answer:
       "Checkout is securely processed by Stripe. The payment methods shown at checkout depend on the methods enabled for SealSend's Stripe account.",
   },
+  {
+    question: "Does Pro renew automatically? How do I cancel?",
+    answer:
+      "Yes. Pro renews every year until you cancel, and we email you a reminder before each renewal. Cancel any time in Settings > Manage billing. Pro stays active until the end of the year you paid for, and you won't be charged again.",
+  },
+  {
+    question: "Can I get a refund?",
+    answer:
+      `An Event Pass can be refunded within 14 days of purchase if no invitations have been sent for that event. Pro can be refunded within 14 days of your first purchase or of a renewal. SMS top-ups can't be refunded once they're used. Email ${SUPPORT_EMAIL} to ask, and see our refund policy at sealsend.app/refunds for the details.`,
+  },
+  {
+    question: "What currency are prices in? Do I pay tax?",
+    answer:
+      "Prices are in US dollars (USD). Taxes may apply depending on where you live. If your card is in another currency, your bank sets the exchange rate and may add a fee.",
+  },
+  {
+    question: "Do Event Pass SMS credits expire?",
+    answer:
+      "No. SMS credits from an Event Pass, and any top-ups you add, stay with the event they were bought for. They can't be moved to another event.",
+  },
 ];
 
-export const PRICING_FAQS = BETA_MODE ? betaFaqs : paidFaqs;
+/** The pricing questions for the beta or the paid launch; the page and its FAQ JSON-LD both use this list. */
+export function pricingFaqs(betaMode: boolean = BETA_MODE) {
+  return betaMode ? betaFaqs : paidFaqs;
+}
+
+export const PRICING_FAQS = pricingFaqs();
 
 export function PricingFAQ() {
   return (
@@ -66,6 +93,15 @@ export function PricingFAQ() {
       <a href="mailto:support@sealsend.app" className="font-semibold text-ink underline underline-offset-4">
         Email support@sealsend.app
       </a>
+      {!BETA_MODE && (
+        <>
+          {" "}or read our{" "}
+          <a href="/refunds" className="font-semibold text-ink underline underline-offset-4">
+            refund policy
+          </a>
+          .
+        </>
+      )}
     </FaqList>
   );
 }

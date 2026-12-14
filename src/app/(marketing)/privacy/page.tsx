@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BETA_MODE } from "@/lib/constants";
 import { SENDER_LEGAL_NAME, SENDER_POSTAL_ADDRESS, SUPPORT_EMAIL } from "@/lib/legal";
 
 export const metadata: Metadata = {
@@ -11,11 +12,16 @@ const linkClass = "font-medium text-ink underline underline-offset-2";
 const h2Class = "mb-3 mt-10 text-xl font-semibold text-ink";
 const listClass = "list-disc space-y-1 pl-6";
 
+// The !BETA_MODE parts below describe billing for the paid launch. They are a draft
+// for owner/legal review and appear only once BETA_MODE is turned off.
+
 export default function PrivacyPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 leading-relaxed text-neutral-700 sm:px-6 sm:py-24">
       <h1 className="mb-4 font-display text-5xl text-ink sm:text-6xl">Privacy Policy</h1>
-      <p className="mb-10 text-sm text-neutral-600">Last updated: October 10, 2026</p>
+      {BETA_MODE
+        ? <p className="mb-10 text-sm text-neutral-600">Last updated: October 10, 2026</p>
+        : <p className="mb-10 text-sm text-neutral-600">Last updated: December 12, 2026</p>}
 
       <div className="prose prose-neutral max-w-none space-y-6">
         <section>
@@ -31,6 +37,7 @@ export default function PrivacyPage() {
             <li>Client records, if you use them.</li>
             <li>Beta participation and feedback, if you join the beta or send feedback: your consent choice, your rating, the area you picked, what you wrote, whether we may contact you, and simple milestones from your events.</li>
             <li>Your email, if you join a waitlist.</li>
+            {!BETA_MODE && <li>Billing records, if you buy a plan: which plan you bought, the amounts and dates of your payments and refunds, and the customer ID that Stripe gives your account. Your card details go to Stripe, not to us.</li>}
             <li>Simple product-usage events, so we can see what is used and what breaks. We do not use third-party analytics or tracking scripts.</li>
           </ul>
           <p><strong>Guest data that hosts upload or guests give us:</strong></p>
@@ -52,7 +59,9 @@ export default function PrivacyPage() {
 
         <section>
           <h2 className={h2Class}>2. How we use it</h2>
-          <p>We use your information to run SealSend: sign you in, show your events, send invitations and reminders you ask for, learn from beta feedback and milestones, collect RSVPs, keep the Service secure, fix problems, and answer your questions. We do not sell your information, and we do not use it for advertising.</p>
+          {BETA_MODE
+            ? <p>We use your information to run SealSend: sign you in, show your events, send invitations and reminders you ask for, learn from beta feedback and milestones, collect RSVPs, keep the Service secure, fix problems, and answer your questions. We do not sell your information, and we do not use it for advertising.</p>
+            : <p>We use your information to run SealSend: sign you in, show your events, send invitations and reminders you ask for, learn from feedback and milestones, collect RSVPs, handle your purchases and billing, keep the Service secure, fix problems, and answer your questions. We do not sell your information, and we do not use it for advertising.</p>}
         </section>
 
         <section>
@@ -68,8 +77,12 @@ export default function PrivacyPage() {
             <li><strong>Cloudflare</strong> hosts the web app, database (D1), uploaded media (R2), image processing, and DNS.</li>
             <li><strong>Mailgun</strong> and <strong>Cloudflare Email Service</strong> send our emails (based in the United States).</li>
             <li><strong>OpenAI</strong> is used only when you use AI drafting or chat, and AI cover images (event title, description, chosen style and your note). We send the event details you enter. They are not used to train OpenAI&apos;s models.</li>
-            <li><strong>Twilio</strong> would send text messages. SMS is turned off for now.</li>
-            <li><strong>Stripe</strong> would handle payments. Payments are turned off for now.</li>
+            {BETA_MODE
+              ? <li><strong>Twilio</strong> would send text messages. SMS is turned off for now.</li>
+              : <li><strong>Twilio</strong> sends text messages when a host invites or reminds guests by SMS. We send the guest&apos;s phone number and the message.</li>}
+            {BETA_MODE
+              ? <li><strong>Stripe</strong> would handle payments. Payments are turned off for now.</li>
+              : <li><strong>Stripe</strong> processes payments. When you buy a plan, you enter your card details on Stripe&apos;s secure checkout, so they go straight to Stripe and we never see or store your full card number. Stripe handles them under its own privacy policy and sends us back your plan, payment amounts and dates, and a customer ID.</li>}
           </ul>
           <p>Your data may be stored or processed outside Canada, including in the United States. Laws there may differ from Canadian law. We may also share information if the law requires it.</p>
         </section>
@@ -89,6 +102,7 @@ export default function PrivacyPage() {
           <h2 className={h2Class}>6. How long we keep it</h2>
           <p>We keep your data while your account is active. When you ask to delete your account, we treat it as a deletion request: it is scheduled and finished within 7 days. Backups are kept for up to 30 days, so deleted data can stay in backups for up to about 37 days in total.</p>
           <p>We keep opt-out lists so we can keep honouring them.</p>
+          {!BETA_MODE && <p>We keep billing records (your plan, payment amounts and dates, and Stripe customer ID) for as long as tax and accounting laws require, generally six years in Canada, even after you delete your account. Stripe keeps its own payment records under its own policy.</p>}
           <p>Deleting an event, guest or album photo also deletes its private album files; interrupted file deletion is queued for retry. Optional automatic cleanup is currently disabled. If cleanup is later turned on, a draft event becomes eligible 90 days after its last update, with a 14-day warning first, and an unreferenced upload that is not attached to an event becomes eligible after 7 days.</p>
         </section>
 
