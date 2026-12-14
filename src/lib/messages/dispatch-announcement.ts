@@ -1,5 +1,5 @@
 import { batch, query, queryOne } from "@/lib/db/client";
-import { abortCode, guard, SQL_NOW, type Statement } from "@/lib/db/sqlite-dialect";
+import { abortCode, guard, SQL_NOW, sqlNowPlus, type Statement } from "@/lib/db/sqlite-dialect";
 import { buildAudienceQuery, messageAudienceSchema } from "@/lib/messages/audience";
 import { sendEmail } from "@/lib/email";
 import { buildAnnouncementEmail } from "@/lib/email-templates";
@@ -25,6 +25,49 @@ type PlannedDelivery = { guest_id: string; channel: "email" | "sms"; recipient: 
 
 // Rows per INSERT ... SELECT FROM json_each, so each statement's bound JSON stays small.
 const DELIVERY_INSERT_CHUNK = 500;
+
+// Sending runs inside one request, so a Worker cut off mid-send leaves the announcement 'processing'.
+// One with no delivery touched for 15 minutes is stalled; after this many dispatches it fails for good.
+const MAX_DISPATCH_ATTEMPTS = 5;
+const STALLED_SQL = `a.status = 'processing'
+  AND COALESCE((SELECT MAX(d.updated_at) FROM announcement_deliveries d WHERE d.announcement_id = a.id), a.scheduled_at)
+      < ${sqlNowPlus("-15 minutes")}`;
+
+/**
+ * Puts stalled announcements back in the queue so the cron resumes them. Deliveries already
+ * accepted stay as they are and dispatchAnnouncement only sends 'queued' ones, so nobody gets a
+ * second copy. A delivery cut off mid-send ('sending') may or may not have gone out, so it is
+ * marked failed instead of resent; the host can retry it.
+ */
+export async function reclaimStalledAnnouncements(): Promise<string[]> {
+  const ids = (await query<{ id: string }>(
+    `SELECT a.id FROM event_announcements a WHERE ${STALLED_SQL} ORDER BY a.scheduled_at LIMIT 25`,
+  )).map((row) => row.id);
+  const reclaimed: string[] = [];
+  for (const id of ids) {
+    try {
+      // The guard re-checks inside the batch, so overlapping runs reclaim each announcement once.
+      await batch([
+        guard(`EXISTS (SELECT 1 FROM event_announcements a WHERE a.id = $1 AND ${STALLED_SQL})`, [id], "announcement_not_stalled"),
+        {
+          text: `UPDATE announcement_deliveries SET status = 'failed', error = 'Sending was interrupted, so this may not have gone out', updated_at = ${SQL_NOW}
+                  WHERE announcement_id = $1 AND status = 'sending'`,
+          params: [id],
+        },
+        {
+          text: `UPDATE event_announcements SET status = CASE WHEN attempt_count >= $2 THEN 'failed' ELSE 'queued' END,
+                   last_error = 'Sending was interrupted'
+                  WHERE id = $1 AND status = 'processing'`,
+          params: [id, MAX_DISPATCH_ATTEMPTS],
+        },
+      ]);
+      reclaimed.push(id);
+    } catch (error) {
+      if (abortCode(error) !== "announcement_not_stalled") throw error;
+    }
+  }
+  return reclaimed;
+}
 
 export async function dispatchAnnouncement(announcementId: string) {
   const announcement = await queryOne<Announcement>(
@@ -151,10 +194,18 @@ export async function dispatchAnnouncement(announcementId: string) {
       failed++;
     }
   }
-  const status = failed === 0 ? "sent" : sent > 0 ? "partially_failed" : "failed";
+  // Totals over every delivery, not just this run's, so a resumed announcement reports the whole send.
+  const totals = await queryOne<{ accepted: number; failed: number }>(
+    `SELECT COALESCE(SUM(status IN ('accepted', 'delivered')), 0) AS accepted,
+            COALESCE(SUM(status IN ('failed', 'bounced')), 0) AS failed
+       FROM announcement_deliveries WHERE announcement_id = $1`, [announcementId],
+  );
+  const totalSent = Number(totals?.accepted ?? sent);
+  const totalFailed = Number(totals?.failed ?? failed);
+  const status = totalFailed === 0 ? "sent" : totalSent > 0 ? "partially_failed" : "failed";
   await query(
     `UPDATE event_announcements SET status = $2, sent_to_count = $3, dispatched_at = ${SQL_NOW}, last_error = $4 WHERE id = $1`,
-    [announcementId, status, sent, failed ? `${failed} delivery attempt(s) failed` : null],
+    [announcementId, status, totalSent, totalFailed ? `${totalFailed} delivery attempt(s) failed` : null],
   );
   return { dispatched: true, sent, failed };
 }
