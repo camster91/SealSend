@@ -3,6 +3,9 @@ import { batch, query } from "@/lib/db/client";
 import { isEmailConfigured } from "@/lib/email";
 import { isTwilioConfigured } from "@/lib/twilio";
 import { requirePlatformOwner } from "@/lib/platform-owner";
+import { isStripeKeyAllowed } from "@/lib/billing";
+import { BETA_MODE } from "@/lib/constants";
+import type { Payments } from "@/lib/payments-status";
 import {
   PROVIDER_SETTING_FIELDS,
   applyProviderSettings,
@@ -36,6 +39,20 @@ function describe(values: SettingsMap, updatedAt: Record<string, string>) {
     })),
     emailReady: isEmailConfigured(),
     smsReady: isTwilioConfigured(),
+    payments: paymentsStatus(),
+  };
+}
+
+/** What the Stripe keys in force mean today. Nobody is charged while BETA_MODE is on. */
+function paymentsStatus(): Payments {
+  const key = process.env.STRIPE_SECRET_KEY ?? "";
+  const keysSet = Boolean(key && process.env.STRIPE_WEBHOOK_SECRET);
+  return {
+    keysSet,
+    mode: key.startsWith("sk_live_") ? "live" : key.startsWith("sk_test_") ? "test" : null,
+    // A live key is ignored while PAYMENTS_TEST_ONLY is "true" (src/lib/billing.ts).
+    keyUsable: keysSet && isStripeKeyAllowed(),
+    beta: BETA_MODE,
   };
 }
 

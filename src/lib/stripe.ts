@@ -3,14 +3,18 @@ import { EVENT_PASS, SMS_TOP_UP } from "@/lib/constants";
 import { automaticTaxCheckoutParams } from "@/lib/billing";
 
 let stripeInstance: Stripe | null = null;
+let stripeInstanceKey: string | null = null;
 
+// The key can change while the Worker runs (Settings > Email, SMS and payments),
+// so the client is rebuilt whenever the key in process.env changes.
 export function getStripe(): Stripe {
-  if (!stripeInstance) {
-    const key = process.env.STRIPE_SECRET_KEY;
-    if (!key) {
-      throw new Error("Missing STRIPE_SECRET_KEY environment variable");
-    }
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) {
+    throw new Error("Missing STRIPE_SECRET_KEY environment variable");
+  }
+  if (!stripeInstance || stripeInstanceKey !== key) {
     stripeInstance = new Stripe(key);
+    stripeInstanceKey = key;
   }
   return stripeInstance;
 }

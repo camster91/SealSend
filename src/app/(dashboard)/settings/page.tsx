@@ -244,11 +244,11 @@ export default function SettingsPage() {
           {(ready) => (
             <Card>
               <CardHeader>
-                <CardTitle>Email and SMS</CardTitle>
+                <CardTitle>Email, SMS and payments</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm text-gray-600">
-                <p>Email is {ready.email ? "on" : "off"} and text messages are {ready.sms ? "on" : "off"}. Only you, the site owner, can see this.</p>
-                <Link href="/settings/email-sms" className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline">Manage Mailgun and Twilio keys →</Link>
+                <p>Email is {ready.email ? "on" : "off"}, text messages are {ready.sms ? "on" : "off"} and Stripe keys are {ready.payments ? "saved" : "not saved"}. Only you, the site owner, can see this.</p>
+                <Link href="/settings/email-sms" className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline">Manage Mailgun, Twilio and Stripe keys →</Link>
               </CardContent>
             </Card>
           )}

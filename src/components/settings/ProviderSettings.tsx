@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { paymentsStatus, type Payments } from "@/lib/payments-status";
 
 type Field = {
   key: string;
   label: string;
-  provider: "mailgun" | "twilio";
+  provider: "mailgun" | "twilio" | "stripe";
   secret: boolean;
   hint: string | null;
   saved: boolean;
@@ -16,12 +17,21 @@ type Field = {
   source: "admin" | "cloudflare" | null;
   updatedAt: string | null;
 };
-type SettingsResponse = { fields: Field[]; emailReady: boolean; smsReady: boolean };
+type SettingsResponse = { fields: Field[]; emailReady: boolean; smsReady: boolean; payments: Payments };
 type Message = { type: "success" | "error"; text: string } | null;
 
+function emailStatus(data: SettingsResponse) {
+  return data.emailReady ? { on: true, text: "On: SealSend can send with these keys." } : { on: false, text: "Off: add the keys below to turn it on." };
+}
+
+function smsStatus(data: SettingsResponse) {
+  return data.smsReady ? { on: true, text: "On: SealSend can send with these keys." } : { on: false, text: "Off: add the keys below to turn it on." };
+}
+
 const GROUPS = [
-  { provider: "mailgun" as const, title: "Email (Mailgun)", ready: (data: SettingsResponse) => data.emailReady },
-  { provider: "twilio" as const, title: "Text messages (Twilio)", ready: (data: SettingsResponse) => data.smsReady },
+  { provider: "mailgun" as const, title: "Email (Mailgun)", status: emailStatus },
+  { provider: "twilio" as const, title: "Text messages (Twilio)", status: smsStatus },
+  { provider: "stripe" as const, title: "Payments (Stripe)", status: (data: SettingsResponse) => paymentsStatus(data.payments) },
 ];
 
 function statusLine(field: Field): string {
@@ -95,15 +105,14 @@ export function ProviderSettings() {
         const savedKeys = fields.filter((field) => field.source === "admin").map((field) => field.key);
         const values = Object.fromEntries(fields.map((field) => [field.key, drafts[field.key] ?? ""]));
         const message = messages[group.provider];
+        const status = group.status(data);
         return (
           <Card key={group.provider}>
             <CardHeader>
               <CardTitle>{group.title}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
-              <p className={group.ready(data) ? "text-green-700" : "text-gray-600"}>
-                {group.ready(data) ? "On: SealSend can send with these keys." : "Off: add the keys below to turn it on."}
-              </p>
+              <p className={status.on ? "text-green-700" : "text-gray-600"}>{status.text}</p>
               <form
                 className="space-y-4"
                 onSubmit={(event) => {
@@ -160,14 +169,14 @@ export function ProviderSettings() {
 }
 
 /** A Settings card that only shows for the platform owner. */
-export function ProviderSettingsLink({ children }: { children: (ready: { email: boolean; sms: boolean }) => React.ReactNode }) {
-  const [state, setState] = useState<{ email: boolean; sms: boolean } | null>(null);
+export function ProviderSettingsLink({ children }: { children: (ready: { email: boolean; sms: boolean; payments: boolean }) => React.ReactNode }) {
+  const [state, setState] = useState<{ email: boolean; sms: boolean; payments: boolean } | null>(null);
   useEffect(() => {
     fetch("/api/account/provider-settings", { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) return;
         const body = (await res.json()) as SettingsResponse;
-        setState({ email: body.emailReady, sms: body.smsReady });
+        setState({ email: body.emailReady, sms: body.smsReady, payments: Boolean(body.payments?.keysSet) });
       })
       .catch(() => undefined);
   }, []);
