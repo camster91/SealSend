@@ -298,77 +298,86 @@ export async function GET(request: NextRequest) {
             }
 
             // Send SMS reminder (if enabled and not free tier)
-            if (guest.phone && smsEnabled && (BETA_MODE || event.tier !== "free")) {
-              const phoneValidation = validateAndFormatPhone(guest.phone);
+            // Anything that throws here (a database error while reserving SMS segments or
+            // logging) must not lose a successful email: count it as a failure instead, so
+            // the guest is not released for a retry that would email them a second time.
+            try {
+              if (guest.phone && smsEnabled && (BETA_MODE || event.tier !== "free")) {
+                const phoneValidation = validateAndFormatPhone(guest.phone);
 
-              if (phoneValidation.valid && phoneValidation.formatted) {
-                const smsBody = buildReminderSms({ signature: smsSignature(branding),
-                  guestName: guest.name,
-                  eventTitle: event.title,
-                  eventDate: event.event_date,
-                  eventTimezone: event.event_timezone,
-                  rsvpUrl,
-                });
-                const smsSegments = countSmsSegments(smsBody);
-                const reservationRef = smsMetered ? `reserve:cron-reminder:${guest.id}:${randomUUID()}` : null;
-
-                let allowed = true;
-                if (smsMetered && reservationRef) {
-                  const reserved = await reserveSmsSegments(event.id, smsSegments, reservationRef);
-                  allowed = reserved.allowed;
-                }
-
-                if (!allowed) {
-                  quotaLimited = true;
-                  await logSendFailure(event.id, "sms", guest.phone, "SMS allowance used up for this event", {
-                    guestId: guest.id,
-                    provider: "twilio",
+                if (phoneValidation.valid && phoneValidation.formatted) {
+                  const smsBody = buildReminderSms({ signature: smsSignature(branding),
+                    guestName: guest.name,
+                    eventTitle: event.title,
+                    eventDate: event.event_date,
+                    eventTimezone: event.event_timezone,
+                    rsvpUrl,
                   });
-                } else {
-                  try {
-                    assertApprovedRecipient(phoneValidation.formatted);
-                    await guardGuestSms({ to: phoneValidation.formatted, body: smsBody, ownerUserId: event.user_id });
-                    const twilioClient = getTwilioClient();
-                    const result = await twilioClient.messages.create({
-                      body: smsBody,
-                      to: phoneValidation.formatted,
-                      ...getTwilioSendOptions(),
-                    });
-                    smsOk = true;
-                    if (smsMetered && reservationRef) {
-                      await query(
-                        "UPDATE event_sms_ledger SET reference = $1 WHERE event_id = $2 AND reference = $3",
-                        [`twilio:${result.sid}`, event.id, reservationRef],
-                      );
-                    }
+                  const smsSegments = countSmsSegments(smsBody);
+                  const reservationRef = smsMetered ? `reserve:cron-reminder:${guest.id}:${randomUUID()}` : null;
 
-                    await logSendSuccess(event.id, "sms", phoneValidation.formatted, {
-                      guestId: guest.id,
-                      provider: "twilio",
-                      providerMessageId: result.sid,
-                    });
-                  } catch (error) {
-                    otherFailure = true;
-                    if (smsMetered && reservationRef) {
-                      await releaseSmsReservation(event.id, reservationRef).catch(() => undefined);
-                    }
-                    const message = error instanceof Error ? error.message : "SMS send failed";
-                    console.error(`[CRON] SMS failed for guest=${guest.id}:`, message);
-                    await logSendFailure(event.id, "sms", guest.phone, message, {
-                      guestId: guest.id,
-                      provider: "twilio",
-                    });
+                  let allowed = true;
+                  if (smsMetered && reservationRef) {
+                    const reserved = await reserveSmsSegments(event.id, smsSegments, reservationRef);
+                    allowed = reserved.allowed;
                   }
+
+                  if (!allowed) {
+                    quotaLimited = true;
+                    await logSendFailure(event.id, "sms", guest.phone, "SMS allowance used up for this event", {
+                      guestId: guest.id,
+                      provider: "twilio",
+                    });
+                  } else {
+                    try {
+                      assertApprovedRecipient(phoneValidation.formatted);
+                      await guardGuestSms({ to: phoneValidation.formatted, body: smsBody, ownerUserId: event.user_id });
+                      const twilioClient = getTwilioClient();
+                      const result = await twilioClient.messages.create({
+                        body: smsBody,
+                        to: phoneValidation.formatted,
+                        ...getTwilioSendOptions(),
+                      });
+                      smsOk = true;
+                      if (smsMetered && reservationRef) {
+                        await query(
+                          "UPDATE event_sms_ledger SET reference = $1 WHERE event_id = $2 AND reference = $3",
+                          [`twilio:${result.sid}`, event.id, reservationRef],
+                        );
+                      }
+
+                      await logSendSuccess(event.id, "sms", phoneValidation.formatted, {
+                        guestId: guest.id,
+                        provider: "twilio",
+                        providerMessageId: result.sid,
+                      });
+                    } catch (error) {
+                      otherFailure = true;
+                      if (smsMetered && reservationRef) {
+                        await releaseSmsReservation(event.id, reservationRef).catch(() => undefined);
+                      }
+                      const message = error instanceof Error ? error.message : "SMS send failed";
+                      console.error(`[CRON] SMS failed for guest=${guest.id}:`, message);
+                      await logSendFailure(event.id, "sms", guest.phone, message, {
+                        guestId: guest.id,
+                        provider: "twilio",
+                      });
+                    }
+                  }
+                } else {
+                  otherFailure = true;
+                  await query(`UPDATE guests SET phone_invalid_at = ${SQL_NOW}, updated_at = ${SQL_NOW} WHERE id = $1`, [guest.id]);
+                  const errorMsg = phoneValidation.error || "Invalid phone number";
+                  console.error(`[CRON] Invalid phone for guest ${guest.id}:`, errorMsg);
+                  await logSendFailure(event.id, "sms", guest.phone, errorMsg, {
+                    guestId: guest.id,
+                  });
                 }
-              } else {
-                otherFailure = true;
-                await query(`UPDATE guests SET phone_invalid_at = ${SQL_NOW}, updated_at = ${SQL_NOW} WHERE id = $1`, [guest.id]);
-                const errorMsg = phoneValidation.error || "Invalid phone number";
-                console.error(`[CRON] Invalid phone for guest ${guest.id}:`, errorMsg);
-                await logSendFailure(event.id, "sms", guest.phone, errorMsg, {
-                  guestId: guest.id,
-                });
               }
+            } catch (error) {
+              otherFailure = true;
+              const message = error instanceof Error ? error.message : "SMS reminder failed";
+              console.error(`[CRON] SMS step failed for guest=${guest.id}:`, message);
             }
 
             return { guestId: guest.id, emailOk, smsOk, quotaLimited, otherFailure };

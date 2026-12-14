@@ -126,3 +126,11 @@ test("the guest list's CSV import uses the shared header-aware parser", () => {
   assert.doesNotMatch(modal, /const \[name, email, phone, notes\] = fields/);
   assert.doesNotMatch(modal, /\+ guests\)/);
 });
+
+test("replacing the CSV file never imports the previous file's rows", () => {
+  const modal = readFileSync(new URL("../src/components/guests/ImportCSVModal.tsx", import.meta.url), "utf8");
+  // A new pick clears the cached rows and blocks Import until it is read.
+  assert.match(modal, /const thisRead = \+\+readId\.current;\s*setFile\(selectedFile\);\s*setParsed\(\[\]\);/);
+  assert.match(modal, /if \(thisRead !== readId\.current\) return;/);
+  assert.match(modal, /disabled=\{!file \|\| reading \|\| parsed\.length === 0\}/);
+});
