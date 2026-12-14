@@ -13,6 +13,7 @@ interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
 
 const Select = forwardRef<HTMLSelectElement, SelectProps>(
   ({ className, label, error, id, options, placeholder, ...props }, ref) => {
+    const errorId = id && error ? `${id}-error` : undefined;
     return (
       <div className="space-y-1.5">
         {label && (
@@ -33,6 +34,8 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
               className
             )}
             {...props}
+            aria-invalid={error ? true : props["aria-invalid"]}
+            aria-describedby={[props["aria-describedby"], errorId].filter(Boolean).join(" ") || undefined}
           >
             {placeholder && (
               <option value="" disabled>
@@ -47,7 +50,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
           </select>
           <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         </div>
-        {error && <p className="text-sm text-accent-red">{error}</p>}
+        {error && <p id={errorId} className="text-sm text-accent-red">{error}</p>}
       </div>
     );
   }

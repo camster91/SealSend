@@ -190,7 +190,7 @@ export function buildInvitationEmail(params: InvitationEmailParams): {
   const headerBlock = designUrl
     ? ''
     : `<tr>
-        <td style="background:linear-gradient(135deg,#7c3aed 0%,#6366f1 50%,#3b82f6 100%);padding:40px 32px;text-align:center;">
+        <td bgcolor="#7c3aed" style="background-color:#7c3aed;background:linear-gradient(135deg,#7c3aed 0%,#6366f1 50%,#3b82f6 100%);padding:40px 32px;text-align:center;">
           <p style="margin:0 0 8px;font-size:14px;color:rgba(255,255,255,0.8);letter-spacing:1px;text-transform:uppercase;font-weight:500;">You're Invited</p>
           <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:700;line-height:1.3;">${safeEventTitle}</h1>
         </td>
@@ -205,7 +205,7 @@ export function buildInvitationEmail(params: InvitationEmailParams): {
       <td align="center">
         <!-- Top accent bar -->
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-          <tr><td style="height:4px;background:linear-gradient(to right,#7c3aed,#ec4899,#3b82f6);border-radius:16px 16px 0 0;"></td></tr>
+          <tr><td bgcolor="#7c3aed" style="height:4px;background-color:#7c3aed;background:linear-gradient(to right,#7c3aed,#ec4899,#3b82f6);border-radius:16px 16px 0 0;"></td></tr>
         </table>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:0 0 16px 16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
           ${designBlock}
@@ -227,7 +227,7 @@ export function buildInvitationEmail(params: InvitationEmailParams): {
           <!-- CTA Button -->
           <tr>
             <td style="padding:16px 24px 8px;" align="center">
-              <a href="${rsvpUrl}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6366f1);color:#ffffff;text-decoration:none;padding:14px 40px;border-radius:12px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(99,102,241,0.35);">
+              <a href="${rsvpUrl}" style="display:inline-block;background-color:#7c3aed;background:linear-gradient(135deg,#7c3aed,#6366f1);color:#ffffff;text-decoration:none;padding:14px 40px;border-radius:12px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(99,102,241,0.35);">
                 View Your Invitation ↗
               </a>
             </td>
@@ -329,12 +329,12 @@ export function buildReminderEmail(params: ReminderEmailParams): {
     <tr>
       <td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-          <tr><td style="height:4px;background:linear-gradient(to right,#f59e0b,#d97706,#b45309);border-radius:16px 16px 0 0;"></td></tr>
+          <tr><td bgcolor="#f59e0b" style="height:4px;background-color:#f59e0b;background:linear-gradient(to right,#f59e0b,#d97706,#b45309);border-radius:16px 16px 0 0;"></td></tr>
         </table>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:0 0 16px 16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
           <!-- Header -->
           <tr>
-            <td style="background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);padding:40px 32px;text-align:center;">
+            <td bgcolor="#f59e0b" style="background-color:#f59e0b;background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);padding:40px 32px;text-align:center;">
               <p style="margin:0 0 4px;font-size:32px;">&#9200;</p>
               <h1 style="margin:0;color:#ffffff;font-size:24px;font-weight:700;">Don't Forget!</h1>
             </td>
@@ -356,7 +356,7 @@ export function buildReminderEmail(params: ReminderEmailParams): {
           <!-- CTA -->
           <tr>
             <td style="padding:16px 24px 32px;" align="center">
-              <a href="${rsvpUrl}" style="display:inline-block;background:linear-gradient(135deg,#f59e0b,#d97706);color:#ffffff;text-decoration:none;padding:14px 40px;border-radius:12px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(217,119,6,0.35);">
+              <a href="${rsvpUrl}" style="display:inline-block;background-color:#f59e0b;background:linear-gradient(135deg,#f59e0b,#d97706);color:#ffffff;text-decoration:none;padding:14px 40px;border-radius:12px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(217,119,6,0.35);">
                 View Event
               </a>
             </td>
@@ -408,12 +408,12 @@ export function buildAnnouncementEmail(params: AnnouncementEmailParams): {
     <tr>
       <td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-          <tr><td style="height:4px;background:linear-gradient(to right,#10b981,#059669,#047857);border-radius:16px 16px 0 0;"></td></tr>
+          <tr><td bgcolor="#10b981" style="height:4px;background-color:#10b981;background:linear-gradient(to right,#10b981,#059669,#047857);border-radius:16px 16px 0 0;"></td></tr>
         </table>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:0 0 16px 16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
           <!-- Header -->
           <tr>
-            <td style="background:linear-gradient(135deg,#10b981 0%,#059669 100%);padding:40px 32px;text-align:center;">
+            <td bgcolor="#10b981" style="background-color:#10b981;background:linear-gradient(135deg,#10b981 0%,#059669 100%);padding:40px 32px;text-align:center;">
               <p style="margin:0 0 4px;font-size:32px;">&#128227;</p>
               <h1 style="margin:0;color:#ffffff;font-size:24px;font-weight:700;">Event Update</h1>
             </td>
@@ -436,7 +436,7 @@ export function buildAnnouncementEmail(params: AnnouncementEmailParams): {
           <!-- CTA -->
           <tr>
             <td style="padding:16px 24px 32px;" align="center">
-              <a href="${rsvpUrl}" style="display:inline-block;background:linear-gradient(135deg,#10b981,#059669);color:#ffffff;text-decoration:none;padding:14px 40px;border-radius:12px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(5,150,105,0.35);">
+              <a href="${rsvpUrl}" style="display:inline-block;background-color:#10b981;background:linear-gradient(135deg,#10b981,#059669);color:#ffffff;text-decoration:none;padding:14px 40px;border-radius:12px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(5,150,105,0.35);">
                 View Event
               </a>
             </td>

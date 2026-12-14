@@ -20,6 +20,8 @@ const inviteBadge: Record<InviteStatus, { label: string; variant: "secondary" | 
   not_sent: { label: "Not Sent", variant: "secondary" },
   pending: { label: "Sending", variant: "secondary" },
   sent: { label: "Sent", variant: "success" },
+  // The guest opened their invite link; to the host it is still a sent invite.
+  accepted: { label: "Sent", variant: "success" },
   failed: { label: "Failed", variant: "destructive" },
 };
 

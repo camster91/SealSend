@@ -14,6 +14,13 @@ export const OG_IMAGE = {
   alt: "SealSend online invitations, live replies and easy check-in, with a friendly seal holding a phone",
 };
 
+/** An event's share image: its design when that is a picture, else the site card. Videos and PDFs can't be og:images. */
+export function eventOgImages(designUrl: string | null | undefined, designType: string | null | undefined) {
+  const path = (designUrl ?? "").split(/[?#]/)[0];
+  const usable = Boolean(designUrl) && designType !== "video" && designType !== "pdf" && !/\.(mp4|webm|mov|m4v|pdf)$/i.test(path);
+  return usable ? [designUrl as string] : [OG_IMAGE];
+}
+
 export function createMetadata({
   title,
   description = DEFAULT_DESCRIPTION,

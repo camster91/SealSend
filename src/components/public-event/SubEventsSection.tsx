@@ -17,9 +17,10 @@ interface SubEventsSectionProps {
 }
 
 const CHOICES: { value: RSVPStatus; label: string }[] = [
-  { value: "attending", label: "Going" },
+  // Same words and order as the main RSVP form.
+  { value: "attending", label: "Attending" },
+  { value: "not_attending", label: "Not Attending" },
   { value: "maybe", label: "Maybe" },
-  { value: "not_attending", label: "Can't go" },
 ];
 
 /** Rendered only when the event has sub-events this guest may see. */
