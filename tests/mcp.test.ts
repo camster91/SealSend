@@ -174,6 +174,19 @@ test("codes work once with the right PKCE verifier, and refresh tokens rotate", 
   assert.equal(await oauth.userForAccessToken(refreshed.tokens.access_token), null, "disconnecting ends access at once");
 });
 
+test("claiming an unverified account by email code disconnects the previous holder's AI assistants", async () => {
+  const { claimAccountByCode } = await import("../src/lib/auth/verified-account");
+  const hostId = await makeHost("unverified@example.com");
+  const { client, code, codeVerifier } = await connect(hostId);
+  const tokens = await oauth.exchangeAuthorizationCode({ code, clientId: client.client_id, redirectUri: null, codeVerifier });
+  assert.ok(tokens.ok);
+  const pending = await connect(hostId);
+  await claimAccountByCode(hostId);
+  assert.equal(await oauth.userForAccessToken(tokens.tokens.access_token), null);
+  assert.equal((await oauth.refreshGrant({ refreshToken: tokens.tokens.refresh_token, clientId: client.client_id })).ok, false);
+  assert.equal((await oauth.exchangeAuthorizationCode({ code: pending.code, clientId: pending.client.client_id, redirectUri: null, codeVerifier: pending.codeVerifier })).ok, false);
+});
+
 // ---------- MCP ----------
 
 async function tokenFor(email: string) {
