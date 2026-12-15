@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { requireEventPermission } from "@/lib/auth/event-api-access";
 import { queryOne } from "@/lib/db/client";
 import { isStripeKeyAllowed } from "@/lib/billing";
@@ -8,12 +7,11 @@ import { isSmsMetered } from "@/lib/sms-allowance";
 import { getUserTier } from "@/lib/subscription";
 import { recordActivationEventSafely } from "@/lib/analytics/activation-events";
 import { BETA_MODE } from "@/lib/constants";
-
-const topUpSchema = z.object({ eventId: z.string().uuid() });
+import { smsTopUpSchema } from "@/lib/api-schemas";
 
 export async function POST(request: NextRequest) {
   try {
-    const parsed = topUpSchema.safeParse(await request.json().catch(() => null));
+    const parsed = smsTopUpSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid data" }, { status: 400 });
     }

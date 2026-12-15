@@ -27,6 +27,12 @@ const nextConfig: NextConfig = {
         source: '/uploads/:path*',
         destination: '/api/uploads/:path*',
       },
+      // OAuth discovery for AI assistants connecting to /api/mcp (src/lib/mcp/oauth.ts).
+      { source: '/.well-known/oauth-authorization-server', destination: '/api/oauth/metadata' },
+      { source: '/.well-known/oauth-authorization-server/:path*', destination: '/api/oauth/metadata' },
+      { source: '/.well-known/openid-configuration', destination: '/api/oauth/metadata' },
+      { source: '/.well-known/oauth-protected-resource', destination: '/api/oauth/resource-metadata' },
+      { source: '/.well-known/oauth-protected-resource/:path*', destination: '/api/oauth/resource-metadata' },
     ];
   },
   async headers() {

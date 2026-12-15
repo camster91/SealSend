@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { requireApiHost } from "@/lib/auth/api-auth";
 import { queryOne } from "@/lib/db/client";
 import { sqlNowPlus } from "@/lib/db/sqlite-dialect";
@@ -10,17 +9,12 @@ import { getEventDraftProvider } from "@/lib/ai/provider";
 import { buildFallbackEventDraftFromBrief } from "@/lib/ai/fallback";
 import { parseAiEventDraft, AI_EVENT_DRAFT_SCHEMA_VERSION, type AiEventDraft } from "@/lib/ai/event-draft-schema";
 import { recordActivationEventSafely } from "@/lib/analytics/activation-events";
-import { eventBriefSchema } from "@/lib/event-brief";
-
-const requestSchema = z.object({
-  brief: eventBriefSchema,
-  timezone: z.string().min(1).max(100).refine((value) => { try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; } }),
-}).strict();
+import { aiEventDraftRequestSchema } from "@/lib/api-schemas";
 
 export async function POST(request: Request) {
   const auth = await requireApiHost();
   if (auth.error) return auth.error;
-  const parsed = requestSchema.safeParse(await request.json());
+  const parsed = aiEventDraftRequestSchema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: "Complete the event brief and provide a valid timezone before generating." }, { status: 400 });
   const { success } = await rateLimit(`ai-event-draft:${auth.user.id}`, { max: 10, windowSeconds: 3600 });
   if (!success) return NextResponse.json({ error: "AI generation limit reached. Try again later." }, { status: 429 });

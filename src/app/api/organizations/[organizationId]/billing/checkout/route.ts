@@ -1,18 +1,14 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { queryOne } from "@/lib/db/client";
 import { requireOrganizationPermission } from "@/lib/auth/organization-access";
 import { getStripe } from "@/lib/stripe";
 import { buildOrganizerCheckoutParams, isOrganizerCheckoutAvailable, organizerPlanPriceId } from "@/lib/billing";
 import { recordActivationEventSafely } from "@/lib/analytics/activation-events";
-import { BETA_MODE, ORGANIZER_PLANS, type OrganizerPlan } from "@/lib/constants";
+import { BETA_MODE } from "@/lib/constants";
 import { rateLimit } from "@/lib/rate-limit";
+import { organizerCheckoutSchema } from "@/lib/api-schemas";
 
 type RouteParams = { params: Promise<{ organizationId: string }> };
-
-const checkoutSchema = z.object({
-  plan: z.enum(Object.keys(ORGANIZER_PLANS) as [OrganizerPlan, ...OrganizerPlan[]]),
-}).strict();
 
 export async function POST(request: Request, { params }: RouteParams) {
   const { organizationId } = await params;
@@ -29,7 +25,7 @@ export async function POST(request: Request, { params }: RouteParams) {
     );
   }
 
-  const parsed = checkoutSchema.safeParse(await request.json().catch(() => null));
+  const parsed = organizerCheckoutSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
   const plan = parsed.data.plan;
 

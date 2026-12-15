@@ -49,6 +49,9 @@ export async function proxy(request: NextRequest) {
     ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) &&
     !pathname.startsWith('/api/webhooks/') && // Webhooks use signature verification
     !pathname.startsWith('/api/cron/') && // Cron uses Bearer secret
+    pathname !== '/api/mcp' && // OAuth Bearer token only; cookies are ignored there
+    pathname !== '/api/oauth/token' && // Called server-to-server by AI apps; PKCE-protected
+    pathname !== '/api/oauth/register' && // Public client registration; grants no access by itself
     !pathname.startsWith('/api/unsubscribe/') // Signed token; RFC 8058 one-click POSTs carry no Origin
   ) {
     if (!isValidOrigin(request)) {

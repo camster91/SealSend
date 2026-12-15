@@ -1,18 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireEventPermission } from '@/lib/auth/event-api-access';
 import { query, queryOne } from "@/lib/db/client";
-import { z } from "zod";
 import { canUseFeature, type EventTier } from "@/lib/entitlements";
 import { getUserTier } from "@/lib/subscription";
-
-const tagSchema = z.object({
-  tag_name: z.string().min(1).max(50).trim(),
-  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional().default("#7c3aed"),
-});
-
-const deleteTagSchema = z.object({
-  tagId: z.string().uuid(),
-});
+import { tagSchema, deleteTagSchema } from "@/lib/api-schemas";
 
 export async function GET(
   _request: Request,

@@ -120,6 +120,9 @@ docs/             Launch operations, evidence register, policy decisions
 ### AI drafting & runtime switches
 AI event/announcement drafting lives in `src/lib/ai` and `/api/ai/*`, configured by `AI_PROVIDER`/`AI_MODEL`. Runtime switches (`BETA_MODE`, `COMMUNICATIONS_TEST_ONLY`, `PAYMENTS_TEST_ONLY`, `ENABLE_NATIVE_MOBILE_API`) live in `src/lib/constants.ts` and `cloudflare.config.ts`.
 
+### AI assistants (MCP)
+Hosts can run the whole app from Claude, ChatGPT or any MCP client through `/api/mcp` (OAuth 2.1 + PKCE, Settings → AI assistants). Each tool in `src/lib/mcp/tools.ts` calls an existing API route as the host, so routes stay the single source of truth. **When you add or change a host API route, add or update its entry in `MCP_TOOLS`**; `tests/mcp.test.ts` fails if a host route has no tool. Request body schemas that both a route and a tool need live in `src/lib/api-schemas.ts`. Details: `docs/mcp.md`.
+
 ## Conventions
 
 - Validate API input with Zod (`src/lib/validations.ts` and per-feature schemas).

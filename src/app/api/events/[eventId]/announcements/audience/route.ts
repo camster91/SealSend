@@ -2,20 +2,12 @@ import { NextResponse } from "next/server";
 import { requireApiHost } from "@/lib/auth/api-auth";
 import { getEventAccess, roleCan } from "@/lib/auth/event-access";
 import { query, queryOne } from "@/lib/db/client";
-import { buildAudienceQuery, messageAudienceSchema } from "@/lib/messages/audience";
-import { z } from "zod";
+import { buildAudienceQuery } from "@/lib/messages/audience";
 import { countSmsSegments, estimateDeliveryCost } from "@/lib/messages/cost-estimate";
 import { buildAnnouncementSms } from "@/lib/sms-templates";
 import { createAnnouncementApprovalProof } from "@/lib/messages/approval-proof";
 import { getEventBranding, smsSignature } from "@/lib/brands";
-
-const previewSchema = z.object({
-  subject: z.string().min(1).max(200),
-  message: z.string().min(1).max(5000),
-  sendAt: z.string().datetime({ offset: true }).nullable(),
-  audience: messageAudienceSchema,
-  channels: z.array(z.enum(["email", "sms"])).min(1).max(2),
-}).strict();
+import { audiencePreviewSchema } from "@/lib/api-schemas";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
@@ -36,7 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   const access = await getEventAccess(auth.user.id, eventId);
   if (!access || !roleCan(access.role, "send_messages")) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const body = await request.json();
-  const parsed = previewSchema.safeParse(body);
+  const parsed = audiencePreviewSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Review the message content, audience, and channels before previewing." }, { status: 400 });
   const event = await queryOne<{ title: string; slug: string }>("SELECT title, slug FROM events WHERE id = $1", [eventId]);
   if (!event) return NextResponse.json({ error: "Not found" }, { status: 404 });

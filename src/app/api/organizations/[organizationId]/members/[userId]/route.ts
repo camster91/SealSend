@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { batch, queryOne } from "@/lib/db/client";
 import { abortCode, guard, type Statement } from "@/lib/db/sqlite-dialect";
 import { ORGANIZATION_ROLES } from "@/lib/auth/event-access";
 import { canManageMemberRole, requireOrganizationPermission } from "@/lib/auth/organization-access";
+import { organizationRoleSchema } from "@/lib/api-schemas";
 
 type RouteParams = { params: Promise<{ organizationId: string; userId: string }> };
-const roleSchema = z.object({ role: z.enum(ORGANIZATION_ROLES) }).strict();
 
 /** Roles an actor may change or remove (see canManageMemberRole). */
 function manageableRoles(actorRole: string): string[] {
@@ -71,7 +70,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
   const { organizationId, userId } = await params;
   const auth = await requireOrganizationPermission(organizationId, "manage_members");
   if (auth.error) return auth.error;
-  const parsed = roleSchema.safeParse(await request.json().catch(() => null));
+  const parsed = organizationRoleSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Choose a valid role." }, { status: 400 });
 
   const current = await targetRole(organizationId, userId);

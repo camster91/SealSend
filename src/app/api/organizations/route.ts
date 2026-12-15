@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { requireApiHost } from "@/lib/auth/api-auth";
 import { batch } from "@/lib/db/client";
 import { abortCode, guard } from "@/lib/db/sqlite-dialect";
 import { ensurePersonalOrganization, listUserOrganizations } from "@/lib/auth/organization-access";
 import { rateLimit } from "@/lib/rate-limit";
+import { organizationCreateSchema } from "@/lib/api-schemas";
 
 const MAX_TEAM_WORKSPACES_PER_HOST = 5;
-const createSchema = z.object({ name: z.string().trim().min(1, "Workspace name is required").max(120) }).strict();
 
 /** Workspaces the signed-in host belongs to, personal workspace first. */
 export async function GET() {
@@ -25,7 +24,7 @@ export async function POST(request: Request) {
   const { success } = await rateLimit(`create-workspace:${auth.user.id}`, { max: 10, windowSeconds: 3600 });
   if (!success) return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
 
-  const parsed = createSchema.safeParse(await request.json().catch(() => null));
+  const parsed = organizationCreateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid data" }, { status: 400 });
 
   const organization = { id: crypto.randomUUID(), name: parsed.data.name };
