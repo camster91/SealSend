@@ -1,19 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireEventPermission } from '@/lib/auth/event-api-access';
 import { query, queryOne } from "@/lib/db/client";
-import { z } from "zod";
 import type { SignupClaim, SignupItem, SignupItemWithClaims } from "@/types/database";
 import { canUseFeature, type EventTier } from "@/lib/entitlements";
 import { getUserTier } from "@/lib/subscription";
+import { signupItemSchema } from "@/lib/api-schemas";
 
 type RouteParams = { params: Promise<{ eventId: string }> };
-
-const signupItemSchema = z.object({
-  title: z.string().min(1).max(200),
-  description: z.string().max(500).optional(),
-  category: z.string().max(100).optional(),
-  slots: z.number().int().min(1).max(100).default(1),
-});
 
 // GET — list all signup items with claims (host only)
 export async function GET(_request: NextRequest, { params }: RouteParams) {

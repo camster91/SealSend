@@ -5,21 +5,15 @@ import { queryOne } from "@/lib/db/client";
 import { rateLimit } from "@/lib/rate-limit";
 import { aiAnnouncementDraftSchema, type AiAnnouncementDraft } from "@/lib/ai/announcement-draft-schema";
 import { createHash } from "node:crypto";
+import { announcementDraftRequestSchema } from "@/lib/api-schemas";
 
-const requestSchema = z.object({
-  intent: z.string().trim().min(10).max(1000),
-  tone: z.enum(["warm", "professional", "playful", "formal", "casual"]),
-  length: z.enum(["short", "standard", "detailed"]),
-  urgency: z.enum(["low", "normal", "high"]),
-  channel: z.enum(["email", "sms"]),
-}).strict();
 type RouteParams = { params: Promise<{ eventId: string }> };
 
 export async function POST(request: Request, { params }: RouteParams) {
   const { eventId } = await params;
   const auth = await requireEventPermission(eventId, "send_messages");
   if (auth.error) return auth.error;
-  const parsed = requestSchema.safeParse(await request.json());
+  const parsed = announcementDraftRequestSchema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: "Describe what guests should know in at least 10 characters." }, { status: 400 });
   const limited = await rateLimit(`ai-announcement:${auth.user.id}`, { max: 20, windowSeconds: 3600 });
   if (!limited.success) return NextResponse.json({ error: "Draft limit reached. Try again later." }, { status: 429 });

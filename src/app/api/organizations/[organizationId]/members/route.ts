@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { batch, query, queryOne } from "@/lib/db/client";
 import { SQL_NOW, abortCode, guard } from "@/lib/db/sqlite-dialect";
 import {
-  INVITABLE_ORGANIZATION_ROLES,
   ORGANIZATION_SEAT_LIMITS,
   canManageMemberRole,
   organizationSeatLimit,
@@ -14,13 +12,9 @@ import { sendEmail } from "@/lib/email";
 import { reserveEmailQuota } from "@/lib/email-quota";
 import { escapeHtml } from "@/lib/utils";
 import { rateLimit } from "@/lib/rate-limit";
+import { organizationInviteSchema } from "@/lib/api-schemas";
 
 type RouteParams = { params: Promise<{ organizationId: string }> };
-
-const inviteSchema = z.object({
-  email: z.string().trim().email().max(254),
-  role: z.enum(INVITABLE_ORGANIZATION_ROLES),
-}).strict();
 
 export async function GET(_request: Request, { params }: RouteParams) {
   const { organizationId } = await params;
@@ -62,7 +56,7 @@ export async function POST(request: Request, { params }: RouteParams) {
   const { success } = await rateLimit(`workspace-invite:${auth.user.id}`, { max: 20, windowSeconds: 3600 });
   if (!success) return NextResponse.json({ error: "Too many invitations. Please try again later." }, { status: 429 });
 
-  const parsed = inviteSchema.safeParse(await request.json().catch(() => null));
+  const parsed = organizationInviteSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Enter a valid email and role." }, { status: 400 });
   if (!canManageMemberRole(auth.role, parsed.data.role)) {
     return NextResponse.json({ error: "Only workspace owners can invite admins." }, { status: 403 });

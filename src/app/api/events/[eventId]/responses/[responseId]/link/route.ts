@@ -1,22 +1,17 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { requireEventPermission } from "@/lib/auth/event-api-access";
 import { batch, queryOne } from "@/lib/db/client";
 import { getEffectiveEventLimits, type EventTier } from "@/lib/entitlements";
 import { addReplyAsGuest, matchReplyToGuest } from "@/lib/rsvp-match";
 import { getUserTier } from "@/lib/subscription";
-
-const bodySchema = z.union([
-  z.object({ guestId: z.string().uuid() }).strict(),
-  z.object({ addGuest: z.literal(true) }).strict(),
-]);
+import { responseLinkSchema } from "@/lib/api-schemas";
 
 export async function POST(request: Request, { params }: { params: Promise<{ eventId: string; responseId: string }> }) {
   try {
     const { eventId, responseId } = await params;
     const auth = await requireEventPermission(eventId, "manage_guests");
     if (auth.error) return auth.error;
-    const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+    const parsed = responseLinkSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
     const input = { eventId, responseId, actorId: auth.user.id };

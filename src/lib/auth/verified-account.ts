@@ -34,6 +34,9 @@ export async function claimAccountByCode(userId: string): Promise<void> {
     await batch([
       guard("EXISTS (SELECT 1 FROM admin_users WHERE id = $1 AND email_verified_at IS NULL)", [userId], "already_verified"),
       { text: "DELETE FROM user_sessions WHERE user_id = $1 AND user_role = 'admin'", params: [userId] },
+      // AI assistants connected by the previous holder (src/lib/mcp/oauth.ts) lose access too.
+      { text: "DELETE FROM oauth_grants WHERE user_id = $1", params: [userId] },
+      { text: "DELETE FROM oauth_codes WHERE user_id = $1", params: [userId] },
       { text: `DELETE FROM event_members WHERE event_id IN (${ownEvents}) AND user_id <> $1`, params: [userId] },
       { text: `DELETE FROM event_member_invites WHERE event_id IN (${ownEvents}) AND accepted_at IS NULL`, params: [userId] },
       { text: `UPDATE event_client_shares SET revoked_at = ${SQL_NOW} WHERE event_id IN (${ownEvents}) AND revoked_at IS NULL`, params: [userId] },

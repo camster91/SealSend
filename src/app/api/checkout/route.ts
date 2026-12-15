@@ -3,17 +3,12 @@ import { requireApiHost } from '@/lib/auth/api-auth';
 import { requireEventPermission } from '@/lib/auth/event-api-access';
 import { queryOne } from "@/lib/db/client";
 import { createCheckoutSession } from "@/lib/stripe";
-import { z } from "zod";
 import { BETA_MODE } from '@/lib/constants';
 import { canBuyEventPass, isStripeKeyAllowed } from '@/lib/billing';
 import { getUserTier } from '@/lib/subscription';
 import { recordActivationEventSafely } from '@/lib/analytics/activation-events';
 import { isEventTierUpgrade } from '@/lib/entitlements';
-
-const checkoutSchema = z.object({
-  eventId: z.string().uuid(),
-  tier: z.literal("event_pass"),
-});
+import { eventCheckoutSchema } from "@/lib/api-schemas";
 
 export async function POST(request: NextRequest) {
   try {
@@ -38,7 +33,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const parsed = checkoutSchema.safeParse(body);
+    const parsed = eventCheckoutSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid data", details: parsed.error.flatten() },

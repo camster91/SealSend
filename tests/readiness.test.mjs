@@ -504,7 +504,8 @@ test('structured event brief survives generation, storage, editing, and publicat
   assert.match(createRoute, /event_brief/);
   assert.match(updateRoute, /event_brief/);
   assert.match(publishRoute, /event_brief/);
-  assert.match(aiRoute, /brief:\s*eventBriefSchema/);
+  assert.match(aiRoute, /aiEventDraftRequestSchema/);
+  assert.match(await read('src/lib/api-schemas.ts'), /brief:\s*eventBriefSchema/);
   assert.match(mapping, /event_brief:\s*event\.event_brief/);
   assert.match(mapping, /event_brief:\s*data\.event_brief/);
 });

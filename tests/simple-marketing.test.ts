@@ -57,7 +57,7 @@ test('every page folder is deliberately public or private', async () => {
     if (!entry.name.startsWith('(')) { top.add(entry.name); continue; }
     for (const child of await readdir(`src/app/${entry.name}`, { withFileTypes: true })) if (child.isDirectory()) top.add(child.name);
   }
-  const open = ['api', 'callback', 'client', 'e', 'forgot-password', 'how-it-works', 'install', 'invite', 'login', 'pricing',
+  const open = ['api', 'callback', 'client', 'e', 'forgot-password', 'how-it-works', 'install', 'invite', 'login', 'oauth', 'pricing',
     'privacy', 'refunds', 'signup', 'support', 'templates', 'terms', 'unsubscribe', 'uploads', 'use-cases'];
   for (const name of top) assert.ok(open.includes(name) !== needsSignIn(`/${name}`), `${name}: add it to the private list or this open list`);
 });

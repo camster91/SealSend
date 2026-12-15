@@ -1,15 +1,8 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { requireApiHost } from "@/lib/auth/api-auth";
 import { query } from "@/lib/db/client";
 import { rateLimit } from "@/lib/rate-limit";
-
-const feedbackSchema = z.object({
-  category: z.enum(["setup", "ai_draft", "guest_management", "communications", "check_in", "other"]),
-  rating: z.number().int().min(1).max(5),
-  message: z.string().trim().min(5).max(2000),
-  mayContact: z.boolean(),
-}).strict();
+import { feedbackSchema } from "@/lib/api-schemas";
 
 export async function POST(request: Request) {
   const auth = await requireApiHost();

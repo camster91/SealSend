@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { query, queryOne } from "@/lib/db/client";
 import { SQL_NOW } from "@/lib/db/sqlite-dialect";
 import { requireEventPermission } from "@/lib/auth/event-api-access";
 import { organizationRoleCan } from "@/lib/auth/organization-access";
+import { eventClientAssignSchema } from "@/lib/api-schemas";
 
 type RouteParams = { params: Promise<{ eventId: string }> };
-const assignSchema = z.object({ clientId: z.string().uuid().nullable() }).strict();
 
 async function canManageEventWorkspaceClients(organizationId: string | null, userId: string): Promise<boolean> {
   if (!organizationId) return false;
@@ -57,7 +56,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
   if (!(await canManageEventWorkspaceClients(event.organization_id, auth.user.id))) {
     return NextResponse.json({ error: "Only workspace members can manage clients for this event." }, { status: 403 });
   }
-  const parsed = assignSchema.safeParse(await request.json().catch(() => null));
+  const parsed = eventClientAssignSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Choose a client" }, { status: 400 });
 
   // The client must belong to the same workspace as the event.

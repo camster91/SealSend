@@ -296,6 +296,16 @@ export default function SettingsPage() {
             <Link href="/settings/integrations" className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline">Manage webhooks →</Link>
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>AI assistants</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm text-gray-600">
+            <p>Run SealSend from Claude, ChatGPT or any AI app that supports MCP.</p>
+            <Link href="/settings/ai" className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline">Connect an AI assistant →</Link>
+          </CardContent>
+        </Card>
           </div>
         </details>
 

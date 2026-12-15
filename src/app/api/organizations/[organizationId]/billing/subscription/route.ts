@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { queryOne } from "@/lib/db/client";
 import { requireOrganizationPermission } from "@/lib/auth/organization-access";
 import { getStripe } from "@/lib/stripe";
@@ -10,8 +9,9 @@ import {
   organizerPlanPriceId,
   setOrganizerSubscriptionCancellation,
 } from "@/lib/billing";
-import { BETA_MODE, ORGANIZER_PLANS, type OrganizerPlan } from "@/lib/constants";
+import { BETA_MODE, type OrganizerPlan } from "@/lib/constants";
 import { rateLimit } from "@/lib/rate-limit";
+import { organizerSubscriptionActionSchema } from "@/lib/api-schemas";
 
 type RouteParams = { params: Promise<{ organizationId: string }> };
 
@@ -22,12 +22,6 @@ type StoredSubscription = {
   current_period_end: string | null;
   cancel_at_period_end: boolean;
 };
-
-const actionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("change"), plan: z.enum(Object.keys(ORGANIZER_PLANS) as [OrganizerPlan, ...OrganizerPlan[]]) }).strict(),
-  z.object({ action: z.literal("cancel") }).strict(),
-  z.object({ action: z.literal("resume") }).strict(),
-]);
 
 async function requireOwner(organizationId: string) {
   const auth = await requireOrganizationPermission(organizationId, "view_organization");
@@ -77,7 +71,7 @@ export async function POST(request: Request, { params }: RouteParams) {
     return NextResponse.json({ error: "Paid plans are disabled during the controlled beta" }, { status: 503 });
   }
 
-  const parsed = actionSchema.safeParse(await request.json().catch(() => null));
+  const parsed = organizerSubscriptionActionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   const input = parsed.data;
 

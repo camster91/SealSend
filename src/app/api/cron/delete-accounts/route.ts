@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { abortCode, guard, SQL_NOW, sqlNowPlus, type Statement } from "@/lib/db/sqlite-dialect";
 import { batch, query } from "@/lib/db/client";
 import { isAuthorizedCron } from "@/lib/auth/cron-auth";
+import { deleteExpiredOAuthRows } from "@/lib/mcp/oauth";
 import { blobKeyFromUploadPath, getBlobStore } from "@/lib/blob-store";
 import { hasUploadPrefixReferenceSql, isUploadPathReferencedSql } from "@/lib/asset-references";
 
@@ -147,6 +148,9 @@ export async function GET(request: NextRequest) {
   if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  // Daily housekeeping for AI assistant sign-ins: expired codes and grants.
+  await deleteExpiredOAuthRows().catch((error) => console.error("[delete-accounts] OAuth cleanup failed", error));
 
   let deleted = 0;
   let blocked = 0;
