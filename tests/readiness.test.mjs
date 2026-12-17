@@ -618,7 +618,7 @@ test('public offer is a bounded controlled beta with BETA_MODE-aware calls to ac
   const pricingCards = await read('src/components/pricing/PricingCards.tsx');
   const pricingFaq = await read('src/components/pricing/PricingFAQ.tsx');
 
-  assert.match(constants, /export const BETA_MODE = true/);
+  assert.match(constants, /export const BETA_MODE = false/);
   assert.match(constants, /CONTROLLED_BETA_PRICING_PLAN[\s\S]*guests:\s*"100"/);
   assert.match(hero, /Send the invitation\. Know who&apos;s coming\./);
   assert.match(hero, /PRIMARY_CTA_NOTE/);

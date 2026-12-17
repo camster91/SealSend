@@ -61,13 +61,15 @@ async function seed(db) {
      VALUES ($1, $2, 'Team Audit Brand', '#224466')`,
     [IDS.brand, IDS.organization],
   );
+  // An Event Pass event, so the co-host invite below has seats once paid plans replace the
+  // controlled beta (a free event allows only its owner).
   await db.query(
     `INSERT INTO events
        (id, user_id, title, slug, status, event_date, event_timezone,
-        location_name, host_name, organization_id, client_id, brand_id)
+        location_name, host_name, organization_id, client_id, brand_id, tier)
      VALUES ($1, $2, 'Planner Workspace Event', 'team-audit-event', 'published',
              strftime('%Y-%m-%dT%H:%M:%fZ','now','+14 days'), 'America/Toronto', 'Team Audit Hall',
-             'Team Audit Planner', $3, $4, $5)`,
+             'Team Audit Planner', $3, $4, $5, 'event_pass')`,
     [IDS.event, IDS.planner, IDS.organization, IDS.client, IDS.brand],
   );
   await db.query(
