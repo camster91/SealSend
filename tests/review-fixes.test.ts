@@ -13,7 +13,6 @@ import { buildInviteSms, buildReminderSms } from "../src/lib/sms-templates";
 import { isAuthorizedCron } from "../src/lib/auth/cron-auth";
 import { removeCommunicationSuppressionsStatement } from "../src/lib/communication-suppressions";
 import { GET as getUpload, HEAD as headUpload } from "../src/app/api/uploads/[...path]/route";
-import { POST as postCheckout } from "../src/app/api/checkout/route";
 
 test("isValidRelativePath rejects backslash and scheme-relative redirects", () => {
   assert.equal(isValidRelativePath("/dashboard"), true);
@@ -163,9 +162,11 @@ test("isAuthorizedCron validates Bearer secret in constant time", () => {
   }
 });
 
-test("POST /api/checkout is blocked during BETA_MODE", async () => {
-  const res = await postCheckout(new NextRequest("http://localhost/api/checkout", { method: "POST", body: "{}" }));
-  assert.equal(res.status, 403);
+test("POST /api/checkout keeps its BETA_MODE guard", () => {
+  // Paid plans are live (BETA_MODE = false), so the guard is checked in the source:
+  // switching the beta back on must still block checkout with a 403.
+  const src = readFileSync("src/app/api/checkout/route.ts", "utf8");
+  assert.match(src, /if \(BETA_MODE\) \{\s*return NextResponse\.json\(\{ error: "Paid checkout is disabled during the beta\." \}, \{ status: 403 \}\);/);
 });
 
 test("Cloudflare platform modules use @/ aliases, wrap IMAGES in ReadableStream, and declare organizer price IDs", () => {
