@@ -425,9 +425,14 @@ test('authenticated host and guest lifecycle', async ({ browser, page }, testInf
       const betaEvidence = await page.context().request.get('/api/beta/participation');
       expect(betaEvidence.status()).toBe(200);
       const betaEvidenceData = await betaEvidence.json();
-      // A free account under paid plans cannot schedule the announcement, so that milestone stays open.
-      expect(betaEvidenceData.progress.completedRequired).toBe(BETA_MODE ? 9 : 8);
-      expect(betaEvidenceData.progress.steps.announcementReview).toBe(BETA_MODE);
+      if (BETA_MODE) {
+        expect(betaEvidenceData.progress.completedRequired).toBe(9);
+        expect(betaEvidenceData.progress.steps.announcementReview).toBe(true);
+      } else {
+        // A free account under paid plans cannot schedule the announcement, so that milestone stays open.
+        expect(betaEvidenceData.progress.completedRequired).toBe(8);
+        expect(betaEvidenceData.progress.steps.announcementReview).toBe(false);
+      }
       expect(betaEvidenceData.progress.steps.controlledInvite).toBe(false);
       expect(betaEvidenceData.progress.steps.repeatEvent).toBe(true);
     }
