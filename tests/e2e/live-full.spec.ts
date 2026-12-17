@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { openSqliteDb } from '../../src/lib/db/sqlite-local';
+import { BETA_MODE } from '../../src/lib/constants';
 import { openReadyPage } from './page-ready';
 
 import { hashAuthCode } from '../../src/lib/auth/code-hash';
@@ -58,7 +59,14 @@ test('authenticated host and guest lifecycle', async ({ browser, page }, testInf
     }
 
     await page.goto('/dashboard?plan=pro_annual');
-    await expect(page.getByText('Continue with SealSend Pro')).toHaveCount(0);
+    if (BETA_MODE) {
+      // Paid checkout is hidden during the controlled beta.
+      await expect(page.getByText('Continue with SealSend Pro')).toHaveCount(0);
+    } else {
+      // Paid plans are on sale: a free account that came from pricing is offered Pro checkout.
+      await expect(page.getByText('Continue with SealSend Pro')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Continue to Pro checkout' })).toBeVisible();
+    }
     await page.goto('/templates');
     await expect(page.getByRole('heading', { name: 'Event templates' })).toBeVisible();
     await page.getByRole('link', { name: 'Use this template' }).first().click();
@@ -156,12 +164,24 @@ test('authenticated host and guest lifecycle', async ({ browser, page }, testInf
     expect(fallbackCsv).toContain('QA Guest One');
     expect(fallbackCsv).not.toContain('qa-guest-one@example.com');
 
+    // The controlled beta unlocks every event feature. With paid plans on sale, guest tags and the
+    // sign-up board need an Event Pass or Pro, so a free account's event is refused.
     const tagCreate = await page.context().request.post(`/api/events/${eventId}/tags`, { data: { tag_name: 'VIP' } });
-    expect(tagCreate.status()).toBe(201);
-    expect((await tagCreate.json()).tag_name).toBe('VIP');
+    if (BETA_MODE) {
+      expect(tagCreate.status()).toBe(201);
+      expect((await tagCreate.json()).tag_name).toBe('VIP');
+    } else {
+      expect(tagCreate.status()).toBe(403);
+      expect((await tagCreate.json()).error).toBe('Guest tags need an Event Pass or SealSend Pro.');
+    }
     const signupCreate = await page.context().request.post(`/api/events/${eventId}/signups`, { data: { title: 'Bring dessert', slots: 2 } });
-    expect(signupCreate.status()).toBe(201);
-    expect((await signupCreate.json()).title).toBe('Bring dessert');
+    if (BETA_MODE) {
+      expect(signupCreate.status()).toBe(201);
+      expect((await signupCreate.json()).title).toBe('Bring dessert');
+    } else {
+      expect(signupCreate.status()).toBe(403);
+      expect((await signupCreate.json()).error).toBe('The sign-up board needs an Event Pass or SealSend Pro.');
+    }
 
     const magic = await page.context().request.post(`/api/guests/${guest.id}/magic-link`);
     expect(magic.status()).toBe(200);
@@ -301,7 +321,13 @@ test('authenticated host and guest lifecycle', async ({ browser, page }, testInf
       contactConfirmed: true,
       approvalProof: audienceData.approvalProof,
     }});
-    expect(scheduledAnnouncement.status()).toBe(201);
+    if (BETA_MODE) {
+      expect(scheduledAnnouncement.status()).toBe(201);
+    } else {
+      // Previewing the audience and drafting stay open; scheduling needs an Event Pass or Pro.
+      expect(scheduledAnnouncement.status()).toBe(403);
+      expect((await scheduledAnnouncement.json()).error).toBe('Announcements require an eligible plan');
+    }
 
     const feedback = await page.context().request.post('/api/feedback', { data: {
       category: 'setup', rating: 5, message: 'Temporary automated production QA feedback.', mayContact: false,
@@ -321,7 +347,12 @@ test('authenticated host and guest lifecycle', async ({ browser, page }, testInf
 
     const checkout = await page.context().request.post('/api/subscriptions/checkout', { data: { plan: 'pro_annual' } });
     expect(checkout.status()).toBe(503);
-    expect((await checkout.json()).error).toContain('controlled beta');
+    if (BETA_MODE) {
+      expect((await checkout.json()).error).toContain('controlled beta');
+    } else {
+      // Paid checkout is open, but this isolated QA server has no Stripe key or Pro price configured.
+      expect((await checkout.json()).error).toBe('Test billing is not configured');
+    }
 
     await page.goto(`/events/${eventId}`);
     await page.getByText('More', { exact: true }).click();
@@ -375,19 +406,28 @@ test('authenticated host and guest lifecycle', async ({ browser, page }, testInf
     expect(await repeatedResponses.json()).toHaveLength(0);
     const repeatedTags = await page.context().request.get(`/api/events/${repeatedEventId}/tags`);
     expect(repeatedTags.status()).toBe(200);
-    expect((await repeatedTags.json()).map((entry: { tag_name: string }) => entry.tag_name)).toContain('VIP');
+    const repeatedTagNames = (await repeatedTags.json()).map((entry: { tag_name: string }) => entry.tag_name);
     const repeatedSignups = await page.context().request.get(`/api/events/${repeatedEventId}/signups`);
     expect(repeatedSignups.status()).toBe(200);
     const repeatedSignupData = await repeatedSignups.json();
-    expect(repeatedSignupData).toHaveLength(1);
-    expect(repeatedSignupData[0].title).toBe('Bring dessert');
-    expect(repeatedSignupData[0].claims).toHaveLength(0);
+    if (BETA_MODE) {
+      expect(repeatedTagNames).toContain('VIP');
+      expect(repeatedSignupData).toHaveLength(1);
+      expect(repeatedSignupData[0].title).toBe('Bring dessert');
+      expect(repeatedSignupData[0].claims).toHaveLength(0);
+    } else {
+      // The free source event was refused a tag and a sign-up item, so there are none to repeat.
+      expect(repeatedTagNames).toEqual([]);
+      expect(repeatedSignupData).toEqual([]);
+    }
 
     if (betaJoined) {
       const betaEvidence = await page.context().request.get('/api/beta/participation');
       expect(betaEvidence.status()).toBe(200);
       const betaEvidenceData = await betaEvidence.json();
-      expect(betaEvidenceData.progress.completedRequired).toBe(9);
+      // A free account under paid plans cannot schedule the announcement, so that milestone stays open.
+      expect(betaEvidenceData.progress.completedRequired).toBe(BETA_MODE ? 9 : 8);
+      expect(betaEvidenceData.progress.steps.announcementReview).toBe(BETA_MODE);
       expect(betaEvidenceData.progress.steps.controlledInvite).toBe(false);
       expect(betaEvidenceData.progress.steps.repeatEvent).toBe(true);
     }

@@ -69,13 +69,15 @@ async function seed(db) {
      VALUES ($1, $2, 'owner'), ($1, $3, 'planner')`,
     [IDS.organization, IDS.owner, IDS.planner],
   );
+  // An Event Pass event, so scheduling the announcement below is allowed once paid plans
+  // replace the controlled beta (announcements are not part of the free plan).
   add(
     `INSERT INTO events
       (id, user_id, organization_id, title, slug, status, event_date, event_timezone,
-       location_name, host_name, invitation_headline, invitation_body, customization)
+       location_name, host_name, invitation_headline, invitation_body, customization, tier)
      VALUES ($1, $2, $3, 'Organizer Journey Event', $4, 'published',
              strftime('%Y-%m-%dT%H:%M:%fZ','now','+14 days'), 'America/Toronto', 'QA Hall',
-             'Organizer Journey Owner', 'You are invited', 'A local synthetic RSVP check.', '{}')`,
+             'Organizer Journey Owner', 'You are invited', 'A local synthetic RSVP check.', '{}', 'event_pass')`,
     [IDS.event, IDS.owner, IDS.organization, EVENT_SLUG],
   );
   add(
