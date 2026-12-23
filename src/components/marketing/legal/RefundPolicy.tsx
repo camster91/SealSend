@@ -22,7 +22,8 @@ import {
 export const REFUND_POLICY_LAST_UPDATED = "December 12, 2026";
 export const REFUND_WINDOW_DAYS = 14;
 
-export function RefundPolicy() {
+/** `textsAvailable`: whether SealSend can send texts today. Top-ups are only sold while it can. */
+export function RefundPolicy({ textsAvailable }: { textsAvailable: boolean }) {
   const supportLink = <a href={`mailto:${SUPPORT_EMAIL}`} className={linkClass}>{SUPPORT_EMAIL}</a>;
   return (
     <div className={legalPageClass}>
@@ -48,10 +49,12 @@ export function RefundPolicy() {
           </ul>
         </section>
 
+        {textsAvailable && (
         <section>
           <h2 className={h2Class}>SMS top-ups</h2>
           <p>An unused SMS top-up can be refunded within {REFUND_WINDOW_DAYS} days of buying it. Once any of its messages have been sent, it can&apos;t be refunded.</p>
         </section>
+        )}
 
         <section>
           <h2 className={h2Class}>How to ask for a refund</h2>

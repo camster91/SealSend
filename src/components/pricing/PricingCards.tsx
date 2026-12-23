@@ -6,13 +6,19 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { BETA_MODE, CONTROLLED_BETA_PRICING_PLAN, PUBLIC_PRICING_PLANS } from "@/lib/constants";
+import { BETA_MODE, CONTROLLED_BETA_PRICING_PLAN, EVENT_PASS_TEXTS_FEATURE, PUBLIC_PRICING_PLANS } from "@/lib/constants";
 import { getClientUser } from "@/lib/auth/client-auth";
 import { cn } from "@/lib/utils";
 import { PRIMARY_CTA_LABEL } from "@/components/marketing/Cta";
 import { ProWaitlistForm } from "./ProWaitlistForm";
 
-export function PricingCards({ annualCheckoutAvailable = false }: { annualCheckoutAvailable?: boolean }) {
+interface PricingCardsProps {
+  annualCheckoutAvailable?: boolean;
+  /** True while SealSend can send texts. Texts are not advertised until then. */
+  textsAvailable?: boolean;
+}
+
+export function PricingCards({ annualCheckoutAvailable = false, textsAvailable = false }: PricingCardsProps) {
   const plans = BETA_MODE ? [CONTROLLED_BETA_PRICING_PLAN] : PUBLIC_PRICING_PLANS;
   const channel = useMarketingChannel();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -63,7 +69,7 @@ export function PricingCards({ annualCheckoutAvailable = false }: { annualChecko
             <div><strong className="block font-semibold text-ink">{plan.events}</strong><span className="text-sm text-neutral-600">{/^1(?:\s|$)/.test(plan.events) ? 'event' : 'events'}</span></div>
             <div><strong className="block font-semibold text-ink">{plan.guests}</strong><span className="text-sm text-neutral-600">guests per event</span></div>
           </div>
-          <ul className="my-6 flex-1 space-y-3">{plan.features.map((feature) => <li key={feature} className="flex gap-2 text-neutral-700"><Check className="mt-0.5 h-5 w-5 shrink-0 text-sage" aria-hidden="true" />{feature}</li>)}</ul>
+          <ul className="my-6 flex-1 space-y-3">{[...plan.features, ...(plan.id === "event_pass" && textsAvailable ? [EVENT_PASS_TEXTS_FEATURE] : [])].map((feature) => <li key={feature} className="flex gap-2 text-neutral-700"><Check className="mt-0.5 h-5 w-5 shrink-0 text-sage" aria-hidden="true" />{feature}</li>)}</ul>
           {plan.id === "pro_annual" && !annualCheckoutAvailable ? (
             <ProWaitlistForm planId={plan.id} />
           ) : plan.id === "pro_annual" && isAuthenticated ? (

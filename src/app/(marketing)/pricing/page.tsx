@@ -1,6 +1,6 @@
 import { PricingHeader } from "@/components/pricing/PricingHeader";
 import { PricingCards } from "@/components/pricing/PricingCards";
-import { PRICING_FAQS, PricingFAQ } from "@/components/pricing/PricingFAQ";
+import { pricingFaqs, PricingFAQ } from "@/components/pricing/PricingFAQ";
 import { PricingCTA } from "@/components/pricing/PricingCTA";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { faqJsonLd } from "@/components/marketing/FaqList";
@@ -8,6 +8,7 @@ import { isAnnualProCheckoutAvailable } from '@/lib/billing';
 import { BETA_MODE } from '@/lib/constants';
 import { createMetadata } from '@/lib/metadata';
 import { softwareApplicationJsonLd } from '@/lib/structured-data';
+import { isTwilioConfigured } from '@/lib/twilio';
 
 const title = BETA_MODE ? 'Free beta: one complete event' : "Pricing: Free, Event Pass and Pro";
 const description = BETA_MODE
@@ -17,16 +18,18 @@ const description = BETA_MODE
 export const metadata = createMetadata({ title, description, path: "/pricing" });
 
 export default function PricingPage() {
+  const textsAvailable = isTwilioConfigured();
+  const faqs = pricingFaqs(BETA_MODE, textsAvailable);
   return (
     <div>
-      <JsonLd data={[softwareApplicationJsonLd(), faqJsonLd(PRICING_FAQS)]} />
+      <JsonLd data={[softwareApplicationJsonLd(), faqJsonLd(faqs)]} />
       {/* Header Section */}
       <PricingHeader />
 
       {/* Pricing Cards */}
       <section className="px-4 pb-20 sm:px-6">
         <div className="mx-auto max-w-7xl">
-          <PricingCards annualCheckoutAvailable={isAnnualProCheckoutAvailable()} />
+          <PricingCards annualCheckoutAvailable={isAnnualProCheckoutAvailable()} textsAvailable={textsAvailable} />
           <p className="mt-6 text-center text-sm text-neutral-600">
             {BETA_MODE ? "Paid checkout is turned off during the beta." : "Prices in USD. Taxes may apply."}
           </p>
@@ -34,7 +37,7 @@ export default function PricingPage() {
       </section>
 
       {/* FAQ Section */}
-      <PricingFAQ />
+      <PricingFAQ faqs={faqs} />
 
       {/* CTA Section */}
       <PricingCTA />

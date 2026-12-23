@@ -77,7 +77,7 @@ test('home is short and says what happens with a second event', async () => {
   const sections = home.slice(home.indexOf('return (')).match(/<[A-Z]\w+/g)!.filter((tag) => tag !== '<JsonLd');
   assert.ok(sections.length <= 6, sections.join(' '));
   assert.match(await read('src/components/pricing/PricingFAQ.tsx'), /archive/i);
-  assert.match(home, /homeFaqs\(\)/);
+  assert.match(home, /homeFaqs\(BETA_MODE, isTwilioConfigured\(\)\)/);
   assert.match(await read('src/components/marketing/home-faqs.ts'), /archive/i);
 });
 
