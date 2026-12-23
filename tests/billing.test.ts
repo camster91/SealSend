@@ -10,6 +10,7 @@ import {
   changeOrganizerSubscriptionPlan,
   invoiceSubscriptionId,
   isOrganizerCheckoutAvailable,
+  organizerPlansForSale,
   isOrganizerPlan,
   isStripeKeyAllowed,
   organizationPlanForSubscription,
@@ -130,10 +131,12 @@ test("organizer checkout needs an allowed test key and the plan's price", () => 
     process.env.STRIPE_SECRET_KEY = "sk_test_example";
     delete process.env[ORGANIZER_PRICE_ENV.agency];
     assert.equal(isOrganizerCheckoutAvailable("agency"), false);
+    assert.equal(organizerPlansForSale().includes("agency"), false);
 
     process.env[ORGANIZER_PRICE_ENV.agency] = " price_agency ";
     assert.equal(organizerPlanPriceId("agency"), "price_agency");
     assert.equal(isOrganizerCheckoutAvailable("agency"), true);
+    assert.equal(organizerPlansForSale().includes("agency"), true);
 
     process.env.STRIPE_SECRET_KEY = "sk_live_example";
     assert.equal(isOrganizerCheckoutAvailable("agency"), false);

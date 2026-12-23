@@ -18,6 +18,7 @@ type MembersResponse = {
   invites: Invite[];
   viewerRole: string;
   seatLimit: number;
+  plansForSale: OrganizerPlan[];
 };
 
 const ROLE_LABELS: Record<string, string> = {
@@ -85,6 +86,10 @@ export function WorkspaceTeamSettings({ currentUserId }: { currentUserId: string
   }, []);
 
   const [subscription, setSubscription] = useState<WorkspaceSubscription | null>(null);
+
+  const subscribed = subscription !== null && subscription.status !== "canceled";
+  const shownPlans = (Object.entries(ORGANIZER_PLANS) as [OrganizerPlan, (typeof ORGANIZER_PLANS)[OrganizerPlan]][])
+    .filter(([id]) => data?.plansForSale.includes(id) || (subscribed && subscription?.plan === id));
 
   const loadSubscription = useCallback(async (id: string) => {
     const res = await fetch(`/api/organizations/${id}/billing/subscription`);
@@ -400,10 +405,10 @@ export function WorkspaceTeamSettings({ currentUserId }: { currentUserId: string
                 {subscription && subscription.status !== "canceled" && subscriptionSummary(subscription) && (
                   <p className="text-sm text-gray-600">{subscriptionSummary(subscription)}</p>
                 )}
+                {shownPlans.length === 0 && <p className="text-sm text-gray-500">Paid workspace plans aren&apos;t available yet.</p>}
                 <ul className="grid gap-3 sm:grid-cols-3">
-                  {(Object.entries(ORGANIZER_PLANS) as [OrganizerPlan, (typeof ORGANIZER_PLANS)[OrganizerPlan]][]).map(([id, plan]) => {
-                    const subscribed = subscription !== null && subscription.status !== "canceled";
-                    const current = subscribed ? subscription.plan === id : data.organization?.plan === id;
+                  {shownPlans.map(([id, plan]) => {
+                    const current = subscribed ? subscription?.plan === id : data.organization?.plan === id;
                     return (
                       <li key={id} className="flex flex-col gap-2 rounded-lg border border-gray-200 p-3 text-sm">
                         <p className="font-semibold text-gray-900">{plan.name}</p>

@@ -229,6 +229,11 @@ export function isOrganizerCheckoutAvailable(plan: OrganizerPlan): boolean {
   return isStripeKeyAllowed() && Boolean(organizerPlanPriceId(plan));
 }
 
+/** Organizer plans a workspace can buy today: none until their Stripe prices are set. */
+export function organizerPlansForSale(): OrganizerPlan[] {
+  return (Object.keys(ORGANIZER_PRICE_ENV) as OrganizerPlan[]).filter(isOrganizerCheckoutAvailable);
+}
+
 /** The organizer plan a configured Stripe price belongs to, if any. */
 export function organizerPlanForPrice(priceId: string | null | undefined, env: NodeJS.ProcessEnv = process.env): OrganizerPlan | null {
   if (!priceId) return null;
