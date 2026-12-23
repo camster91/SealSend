@@ -63,7 +63,7 @@ export function createTwilioClient(credentials: TwilioCredentials, fetchImpl: Fe
   };
 }
 
-// Cached per set of credentials, because the owner can change them on Settings > Email and SMS.
+// Cached per set of credentials, because the owner can change them on Settings > Email, SMS, payments and AI.
 let cached: { signature: string; client: TwilioClient } | null = null;
 
 export function getTwilioClient(): TwilioClient {

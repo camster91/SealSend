@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { batch, queryOne } from '@/lib/db/client';
 import { SQL_NOW } from '@/lib/db/sqlite-dialect';
 import { requireApiHost } from '@/lib/auth/api-auth';
+import { isReviewUser } from '@/lib/review-user';
 import { verifyPassword, hashPassword, checkPasswordStrength } from '@/lib/password';
 
 export async function POST(request: NextRequest) {
@@ -10,6 +11,10 @@ export async function POST(request: NextRequest) {
     const auth = await requireApiHost();
     if (auth.error) return auth.error;
     const user = auth.user;
+    // Every reviewer shares this account, so none of them can lock the others out.
+    if (isReviewUser(user.id)) {
+      return NextResponse.json({ error: "The sample account's password can't be changed." }, { status: 403 });
+    }
 
     const { rateLimit } = await import('@/lib/rate-limit');
     const { success: rateLimitOk } = await rateLimit(`change-password:${user.id}`, {

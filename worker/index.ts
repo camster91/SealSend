@@ -24,7 +24,7 @@ const app = handler as unknown as FetchHandler;
 
 type D1Like = { prepare(sql: string): { all<T>(): Promise<{ results: T[] }> } };
 
-/** Loads the email and SMS keys saved on Settings > Email and SMS into process.env. */
+/** Loads the service keys saved on Settings > Email, SMS, payments and AI into process.env. */
 async function loadProviderSettings(env: WorkerEnv): Promise<void> {
   const db = env.DB as D1Like | undefined;
   const secret = typeof env.SESSION_SECRET === "string" ? env.SESSION_SECRET : undefined;

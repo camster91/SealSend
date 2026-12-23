@@ -1,8 +1,11 @@
 import { queryOne } from "@/lib/db/client";
 import { BETA_MODE } from "@/lib/constants";
 import type { AccountPlan } from "@/lib/entitlements";
+import { isReviewUser } from "@/lib/review-user";
 
 export async function getUserTier(userId: string): Promise<AccountPlan> {
+  // Reviewers must be able to try every feature, beta or not.
+  if (isReviewUser(userId)) return "pro_annual";
   if (BETA_MODE) return "beta";
 
   const data = await queryOne<{ tier: string; status: string }>(
