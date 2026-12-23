@@ -31,7 +31,7 @@ const branding: EventBranding = {
 
 test("legal constants hold the sender's postal address and support email", () => {
   assert.equal(SENDER_LEGAL_NAME, "Ashbi Design");
-  assert.equal(SENDER_POSTAL_ADDRESS, "95 Ellesmere Road Suite 1006, Scarborough, ON M1R 4B7, Canada");
+  assert.equal(SENDER_POSTAL_ADDRESS, "25 Adelaide St E, Suite 1717 1096, Toronto, ON M5C 3A1, Canada");
   assert.equal(SUPPORT_EMAIL, "support@sealsend.app");
 });
 

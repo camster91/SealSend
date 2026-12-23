@@ -5,5 +5,5 @@
  * legal pages always agree.
  */
 export const SENDER_LEGAL_NAME = "Ashbi Design";
-export const SENDER_POSTAL_ADDRESS = "95 Ellesmere Road Suite 1006, Scarborough, ON M1R 4B7, Canada";
+export const SENDER_POSTAL_ADDRESS = "25 Adelaide St E, Suite 1717 1096, Toronto, ON M5C 3A1, Canada";
 export const SUPPORT_EMAIL = "support@sealsend.app";
