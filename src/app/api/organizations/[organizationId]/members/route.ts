@@ -7,6 +7,7 @@ import {
   organizationSeatLimit,
   requireOrganizationPermission,
 } from "@/lib/auth/organization-access";
+import { organizerPlansForSale } from "@/lib/billing";
 import { generateMagicToken, hashMagicToken, previewMagicToken } from "@/lib/magic-token";
 import { sendEmail } from "@/lib/email";
 import { reserveEmailQuota } from "@/lib/email-quota";
@@ -43,7 +44,14 @@ export async function GET(_request: Request, { params }: RouteParams) {
     : [];
 
   return NextResponse.json(
-    { organization, members, invites, viewerRole: auth.role, seatLimit: organizationSeatLimit(organization?.plan ?? "personal") },
+    {
+      organization,
+      members,
+      invites,
+      viewerRole: auth.role,
+      seatLimit: organizationSeatLimit(organization?.plan ?? "personal"),
+      plansForSale: organizerPlansForSale(),
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
