@@ -1,3 +1,4 @@
+import { removeExpiredReviewAccount } from "@/lib/review-account";
 import { NextRequest, NextResponse } from "next/server";
 import { abortCode, guard, SQL_NOW, sqlNowPlus, type Statement } from "@/lib/db/sqlite-dialect";
 import { batch, query } from "@/lib/db/client";
@@ -151,6 +152,7 @@ export async function GET(request: NextRequest) {
 
   // Daily housekeeping for AI assistant sign-ins: expired codes and grants.
   await deleteExpiredOAuthRows().catch((error) => console.error("[delete-accounts] OAuth cleanup failed", error));
+  await removeExpiredReviewAccount().catch((error) => console.error("[delete-accounts] review account cleanup failed", error));
 
   let deleted = 0;
   let blocked = 0;

@@ -135,7 +135,15 @@ export interface McpTool {
   /** Send a fresh Idempotency-Key header (routes that require one from non-browser clients). */
   idempotent?: boolean;
   readOnly?: boolean;
+  /** Deletes something, or can't be taken back (like a sent message). */
   destructive?: boolean;
+  /** Reaches people or web pages outside SealSend. */
+  outside?: boolean;
+  /**
+   * Left off the address listed in Claude's and ChatGPT's app directories, whose rules bar payments,
+   * image generation, API keys and secrets. Still available on the full address (docs/mcp.md).
+   */
+  unlisted?: boolean;
   /** Custom request shape (file upload). */
   build?: (args: Record<string, unknown>) => { body: BodyInit; headers?: Record<string, string> } | { error: string };
 }
@@ -160,18 +168,18 @@ const EVENT = "events/{eventId}";
 export const MCP_TOOLS: McpTool[] = [
   // ---------- Account ----------
   { name: "get_plan", title: "Get account plan", description: "The host's plan, limits and what's included.", method: "GET", path: "billing/plan", handler: route(billingPlan, "GET"), readOnly: true },
-  { name: "export_account_data", title: "Export account data", description: "Download everything SealSend stores about the host's account as JSON.", method: "GET", path: "account/export", handler: route(accountExport, "GET"), readOnly: true },
-  { name: "get_account_deletion_status", title: "Get account deletion status", description: "Whether the account is scheduled for deletion.", method: "GET", path: "account/deletion", handler: route(accountDeletion, "GET"), readOnly: true },
-  { name: "request_account_deletion", title: "Delete my account", description: "Schedule the host's whole account for deletion. Confirm with the host first; it can be cancelled until it runs.", method: "POST", path: "account/deletion", handler: route(accountDeletion, "POST"), destructive: true },
-  { name: "cancel_account_deletion", title: "Cancel account deletion", description: "Cancel a scheduled account deletion.", method: "DELETE", path: "account/deletion", handler: route(accountDeletion, "DELETE") },
-  { name: "open_billing_portal", title: "Open billing portal", description: "Get a Stripe billing portal link for the host to manage payments. Give the link to the host.", method: "POST", path: "billing/portal", handler: route(billingPortal, "POST") },
-  { name: "buy_event_pass", title: "Buy an Event Pass", description: "Start Stripe checkout for an Event Pass on one event. Returns a checkout link for the host to pay.", method: "POST", path: "checkout", handler: route(checkout, "POST"), body: eventCheckoutSchema },
-  { name: "buy_sms_top_up", title: "Buy SMS top-up", description: "Start Stripe checkout for more SMS credit on an event. Returns a checkout link.", method: "POST", path: "checkout/sms-top-up", handler: route(smsTopUp, "POST"), body: smsTopUpSchema },
-  { name: "start_pro_subscription", title: "Start Pro subscription", description: "Start Stripe checkout for the Pro annual plan. Returns a checkout link.", method: "POST", path: "subscriptions/checkout", handler: route(subscriptionCheckout, "POST"), fixedBody: { plan: "pro_annual" } },
-  { name: "send_feedback", title: "Send feedback", description: "Send product feedback to the SealSend team.", method: "POST", path: "feedback", handler: route(feedback, "POST"), body: feedbackSchema },
-  { name: "get_provider_settings", title: "Get email/SMS/payment provider settings", description: "Platform owner only: which Mailgun, Twilio and Stripe settings are saved (secrets are masked).", method: "GET", path: "account/provider-settings", handler: route(providerSettings, "GET"), readOnly: true },
-  { name: "update_provider_settings", title: "Update provider settings", description: "Platform owner only: save or clear Mailgun, Twilio and Stripe settings. Keys are listed by get_provider_settings.", method: "PUT", path: "account/provider-settings", handler: route(providerSettings, "PUT"), body: z.object({ values: z.record(z.string(), z.string()).optional().describe("Setting key to new value."), clear: z.array(z.string()).optional().describe("Setting keys to remove.") }).strict(), destructive: true },
-  { name: "test_provider_settings", title: "Test provider settings", description: "Platform owner only: check the saved email/SMS/payment providers work.", method: "POST", path: "account/provider-settings/test", handler: route(providerSettingsTest, "POST") },
+  { name: "export_account_data", title: "Export account data", description: "Download everything SealSend stores about the host's account as JSON.", method: "GET", path: "account/export", handler: route(accountExport, "GET"), readOnly: true, unlisted: true },
+  { name: "get_account_deletion_status", title: "Get account deletion status", description: "Whether the account is scheduled for deletion.", method: "GET", path: "account/deletion", handler: route(accountDeletion, "GET"), readOnly: true, unlisted: true },
+  { name: "request_account_deletion", title: "Delete my account", description: "Schedule the host's whole account for deletion. Confirm with the host first; it can be cancelled until it runs.", method: "POST", path: "account/deletion", handler: route(accountDeletion, "POST"), destructive: true, unlisted: true },
+  { name: "cancel_account_deletion", title: "Cancel account deletion", description: "Cancel a scheduled account deletion.", method: "DELETE", path: "account/deletion", handler: route(accountDeletion, "DELETE"), unlisted: true },
+  { name: "open_billing_portal", title: "Open billing portal", description: "Get a Stripe billing portal link for the host to manage payments. Give the link to the host.", method: "POST", path: "billing/portal", handler: route(billingPortal, "POST"), unlisted: true },
+  { name: "buy_event_pass", title: "Buy an Event Pass", description: "Start Stripe checkout for an Event Pass on one event. Returns a checkout link for the host to pay.", method: "POST", path: "checkout", handler: route(checkout, "POST"), body: eventCheckoutSchema, unlisted: true },
+  { name: "buy_sms_top_up", title: "Buy SMS top-up", description: "Start Stripe checkout for more SMS credit on an event. Returns a checkout link.", method: "POST", path: "checkout/sms-top-up", handler: route(smsTopUp, "POST"), body: smsTopUpSchema, unlisted: true },
+  { name: "start_pro_subscription", title: "Start Pro subscription", description: "Start Stripe checkout for the Pro annual plan. Returns a checkout link.", method: "POST", path: "subscriptions/checkout", handler: route(subscriptionCheckout, "POST"), fixedBody: { plan: "pro_annual" }, unlisted: true },
+  { name: "send_feedback", title: "Send feedback", description: "Send product feedback to the SealSend team.", method: "POST", path: "feedback", handler: route(feedback, "POST"), body: feedbackSchema, outside: true },
+  { name: "get_provider_settings", title: "Get email/SMS/payment provider settings", description: "Platform owner only: which Mailgun, Twilio, Stripe and OpenAI settings are saved (secrets are masked).", method: "GET", path: "account/provider-settings", handler: route(providerSettings, "GET"), readOnly: true, unlisted: true },
+  { name: "update_provider_settings", title: "Update provider settings", description: "Platform owner only: save or clear Mailgun, Twilio, Stripe and OpenAI settings. One key per service is enough; SealSend sets up the rest. Keys are listed by get_provider_settings.", method: "PUT", path: "account/provider-settings", handler: route(providerSettings, "PUT"), body: z.object({ values: z.record(z.string(), z.string()).optional().describe("Setting key to new value."), clear: z.array(z.string()).optional().describe("Setting keys to remove.") }).strict(), destructive: true, unlisted: true },
+  { name: "test_provider_settings", title: "Test provider settings", description: "Platform owner only: check the saved email/SMS/payment providers work.", method: "POST", path: "account/provider-settings/test", handler: route(providerSettingsTest, "POST"), unlisted: true },
 
   // ---------- Files and AI helpers ----------
   {
@@ -181,22 +189,22 @@ export const MCP_TOOLS: McpTool[] = [
     build: buildUpload,
   },
   { name: "ai_draft_event", title: "Draft an event with SealSend AI", description: "Have SealSend's AI draft invitation wording and details from a short brief. Returns a draft to review before create_event.", method: "POST", path: "ai/event-draft", handler: route(aiEventDraft, "POST"), body: aiEventDraftRequestSchema },
-  { name: "ai_generate_cover", title: "Generate a cover image", description: "Generate an AI cover image for an event in a chosen style.", method: "POST", path: "ai/cover", handler: route(aiCover, "POST"), body: coverRequestSchema },
-  { name: "get_ai_cover_allowance", title: "Get AI cover allowance", description: "How many AI cover images the host can still generate.", method: "GET", path: "ai/cover/allowance", handler: route(aiCoverAllowance, "GET"), readOnly: true },
+  { name: "ai_generate_cover", title: "Generate a cover image", description: "Generate an AI cover image for an event in a chosen style.", method: "POST", path: "ai/cover", handler: route(aiCover, "POST"), body: coverRequestSchema, unlisted: true },
+  { name: "get_ai_cover_allowance", title: "Get AI cover allowance", description: "How many AI cover images the host can still generate.", method: "GET", path: "ai/cover/allowance", handler: route(aiCoverAllowance, "GET"), readOnly: true, unlisted: true },
 
   // ---------- Events ----------
   { name: "list_events", title: "List events", description: "All events the host owns or helps run, with RSVP counts.", method: "GET", path: "events", handler: route(events, "GET"), readOnly: true },
   { name: "create_event", title: "Create an event", description: "Create a new event (starts as a draft). Use publish_event when it's ready.", method: "POST", path: "events", handler: route(events, "POST"), body: eventCreateSchema, idempotent: true },
   { name: "get_event", title: "Get an event", description: "Full details of one event.", method: "GET", path: EVENT, handler: route(event, "GET"), readOnly: true },
-  { name: "update_event", title: "Update an event", description: "Change any event details, wording, design, settings or dates. Send only the fields to change.", method: "PATCH", path: EVENT, handler: route(event, "PATCH"), body: eventUpdateSchema.partial() },
+  { name: "update_event", title: "Update an event", description: "Change any event details, wording, design, settings or dates. Send only the fields to change.", method: "PATCH", path: EVENT, handler: route(event, "PATCH"), body: eventUpdateSchema.partial(), outside: true },
   { name: "delete_event", title: "Delete an event", description: "Permanently delete an event and its guests and RSVPs. Confirm with the host first.", method: "DELETE", path: EVENT, handler: route(event, "DELETE"), destructive: true },
   { name: "repeat_event", title: "Repeat an event", description: "Make a copy of an event for a new date, optionally with the same guest list.", method: "POST", path: `${EVENT}/clone`, handler: route(clone, "POST"), body: repeatEventRequestSchema },
-  { name: "publish_event", title: "Publish or unpublish an event", description: "Publish the event page so guests can RSVP (publish: true), or take it back to draft (publish: false).", method: "POST", path: `${EVENT}/publish`, handler: route(publish, "POST"), body: z.object({ publish: z.boolean().describe("true to publish, false to unpublish.") }).strict() },
+  { name: "publish_event", title: "Publish or unpublish an event", description: "Publish the event page so guests can RSVP (publish: true), or take it back to draft (publish: false).", method: "POST", path: `${EVENT}/publish`, handler: route(publish, "POST"), body: z.object({ publish: z.boolean().describe("true to publish, false to unpublish.") }).strict(), outside: true },
   { name: "get_event_features", title: "Get event features", description: "Which features and limits apply to this event (guest limit, SMS, etc.).", method: "GET", path: `${EVENT}/features`, handler: route(features, "GET"), readOnly: true },
   { name: "get_event_qr_code", title: "Get event QR code", description: "QR code image linking to the event page.", method: "GET", path: `${EVENT}/qr`, handler: route(qr, "GET"), readOnly: true },
   { name: "get_event_calendar_file", title: "Get calendar file", description: "The .ics calendar file for a published event, by its public slug.", method: "GET", path: "calendar/{slug}", handler: route(calendar, "GET"), readOnly: true },
-  { name: "send_invitations", title: "Send invitations", description: "Email/text the invitation to every guest who hasn't been invited yet. Confirm with the host before sending.", method: "POST", path: `${EVENT}/send-invites`, handler: route(sendInvites, "POST"), body: contactConfirmed },
-  { name: "send_reminders", title: "Send reminders", description: "Remind guests who haven't replied. Confirm with the host before sending.", method: "POST", path: `${EVENT}/send-reminders`, handler: route(sendReminders, "POST"), body: contactConfirmed },
+  { name: "send_invitations", title: "Send invitations", description: "Email/text the invitation to every guest who hasn't been invited yet. Confirm with the host before sending.", method: "POST", path: `${EVENT}/send-invites`, handler: route(sendInvites, "POST"), body: contactConfirmed, outside: true, destructive: true },
+  { name: "send_reminders", title: "Send reminders", description: "Remind guests who haven't replied. Confirm with the host before sending.", method: "POST", path: `${EVENT}/send-reminders`, handler: route(sendReminders, "POST"), body: contactConfirmed, outside: true, destructive: true },
 
   // ---------- Guests ----------
   { name: "list_guests", title: "List guests", description: "The event's guest list with invite and RSVP status. format=csv returns a spreadsheet.", method: "GET", path: `${EVENT}/guests`, handler: route(guests, "GET"), query: { ...listQuery, format: { type: "string", enum: ["json", "csv"] } }, readOnly: true },
@@ -218,16 +226,16 @@ export const MCP_TOOLS: McpTool[] = [
 
   // ---------- Co-hosts ----------
   { name: "list_cohosts", title: "List co-hosts", description: "People who help run this event and their roles.", method: "GET", path: `${EVENT}/members`, handler: route(members, "GET"), readOnly: true },
-  { name: "invite_cohost", title: "Invite a co-host", description: "Invite someone by email to help run this event.", method: "POST", path: `${EVENT}/members`, handler: route(members, "POST"), body: eventMemberInviteSchema },
+  { name: "invite_cohost", title: "Invite a co-host", description: "Invite someone by email to help run this event.", method: "POST", path: `${EVENT}/members`, handler: route(members, "POST"), body: eventMemberInviteSchema, outside: true, destructive: true },
   { name: "change_cohost_role", title: "Change a co-host's role", description: "Change what a co-host can do.", method: "PATCH", path: `${EVENT}/members/{memberId}`, handler: route(member, "PATCH"), body: eventMemberRoleSchema },
   { name: "remove_cohost", title: "Remove a co-host", description: "Remove a co-host or cancel their invite.", method: "DELETE", path: `${EVENT}/members/{memberId}`, handler: route(member, "DELETE"), destructive: true },
-  { name: "accept_cohost_invite", title: "Accept a co-host invite", description: "Accept an invitation to co-host someone else's event, using the token from the invite link.", method: "POST", path: "team-invites/{token}/accept", handler: route(teamInviteAccept, "POST") },
+  { name: "accept_cohost_invite", title: "Accept a co-host invite", description: "Accept an invitation to co-host someone else's event, using the token from the invite link.", method: "POST", path: "team-invites/{token}/accept", handler: route(teamInviteAccept, "POST"), unlisted: true },
 
   // ---------- Messages ----------
   { name: "list_announcements", title: "List messages", description: "Messages (announcements) sent or scheduled for this event, with delivery results.", method: "GET", path: `${EVENT}/announcements`, handler: route(announcements, "GET"), readOnly: true },
-  { name: "send_announcement", title: "Send a message to guests", description: "Send or schedule an email/SMS message to a group of guests. Use preview_message_audience first and confirm with the host.", method: "POST", path: `${EVENT}/announcements`, handler: route(announcements, "POST"), body: announcementSchema },
+  { name: "send_announcement", title: "Send a message to guests", description: "Send or schedule an email/SMS message to a group of guests. Use preview_message_audience first and confirm with the host.", method: "POST", path: `${EVENT}/announcements`, handler: route(announcements, "POST"), body: announcementSchema, outside: true, destructive: true },
   { name: "delete_announcement", title: "Cancel or delete a message", description: "Cancel a scheduled message or delete it from the list.", method: "DELETE", path: `${EVENT}/announcements/{announcementId}`, handler: route(announcement, "DELETE"), destructive: true },
-  { name: "retry_announcement", title: "Retry a message", description: "Retry sending a message to guests it failed to reach.", method: "POST", path: `${EVENT}/announcements/{announcementId}/retry`, handler: route(announcementRetry, "POST") },
+  { name: "retry_announcement", title: "Retry a message", description: "Retry sending a message to guests it failed to reach.", method: "POST", path: `${EVENT}/announcements/{announcementId}/retry`, handler: route(announcementRetry, "POST"), outside: true, destructive: true },
   { name: "get_message_audiences", title: "Get message audiences", description: "Groups the host can message (everyone, attending, not replied, tags...) with counts.", method: "GET", path: `${EVENT}/announcements/audience`, handler: route(announcementAudience, "GET"), readOnly: true },
   { name: "preview_message_audience", title: "Preview who gets a message", description: "Check who a message would reach and what it would cost, without sending.", method: "POST", path: `${EVENT}/announcements/audience`, handler: route(announcementAudience, "POST"), body: audiencePreviewSchema, readOnly: true },
   { name: "ai_draft_message", title: "Draft a message with SealSend AI", description: "Have SealSend's AI draft a guest message from your intent.", method: "POST", path: `${EVENT}/announcements/draft`, handler: route(announcementDraft, "POST"), body: announcementDraftRequestSchema },
@@ -275,14 +283,14 @@ export const MCP_TOOLS: McpTool[] = [
   { name: "update_workspace_brand", title: "Update brand kit", description: "Save the workspace's brand kit.", method: "PUT", path: "organizations/{organizationId}/brand", handler: route(orgBrand, "PUT"), body: brandInputSchema },
   { name: "reset_workspace_brand", title: "Reset brand kit", description: "Remove the workspace's brand kit.", method: "DELETE", path: "organizations/{organizationId}/brand", handler: route(orgBrand, "DELETE"), destructive: true },
   { name: "list_workspace_members", title: "List workspace members", description: "Team members, their roles and pending invites.", method: "GET", path: "organizations/{organizationId}/members", handler: route(orgMembers, "GET"), readOnly: true },
-  { name: "invite_workspace_member", title: "Invite a team member", description: "Invite someone to the workspace by email.", method: "POST", path: "organizations/{organizationId}/members", handler: route(orgMembers, "POST"), body: organizationInviteSchema },
+  { name: "invite_workspace_member", title: "Invite a team member", description: "Invite someone to the workspace by email.", method: "POST", path: "organizations/{organizationId}/members", handler: route(orgMembers, "POST"), body: organizationInviteSchema, outside: true, destructive: true },
   { name: "change_workspace_member_role", title: "Change a team member's role", description: "Change a member's role.", method: "PATCH", path: "organizations/{organizationId}/members/{userId}", handler: route(orgMember, "PATCH"), body: organizationRoleSchema },
   { name: "remove_workspace_member", title: "Remove a team member", description: "Remove someone from the workspace (or leave it, with your own userId).", method: "DELETE", path: "organizations/{organizationId}/members/{userId}", handler: route(orgMember, "DELETE"), destructive: true },
   { name: "cancel_workspace_invite", title: "Cancel a team invite", description: "Cancel a pending workspace invite.", method: "DELETE", path: "organizations/{organizationId}/invites/{inviteId}", handler: route(orgInvite, "DELETE"), destructive: true },
-  { name: "accept_workspace_invite", title: "Accept a team invite", description: "Join a workspace using the token from the invite link.", method: "POST", path: "workspace-invites/{token}/accept", handler: route(workspaceInviteAccept, "POST") },
+  { name: "accept_workspace_invite", title: "Accept a team invite", description: "Join a workspace using the token from the invite link.", method: "POST", path: "workspace-invites/{token}/accept", handler: route(workspaceInviteAccept, "POST"), unlisted: true },
   { name: "get_workspace_subscription", title: "Get workspace plan", description: "The workspace's organizer plan and billing status.", method: "GET", path: "organizations/{organizationId}/billing/subscription", handler: route(orgSubscription, "GET"), readOnly: true },
-  { name: "change_workspace_subscription", title: "Change workspace plan", description: "Change, cancel or resume the workspace's organizer plan. Confirm with the host first.", method: "POST", path: "organizations/{organizationId}/billing/subscription", handler: route(orgSubscription, "POST"), body: organizerSubscriptionActionSchema, destructive: true },
-  { name: "start_workspace_checkout", title: "Buy a workspace plan", description: "Start Stripe checkout for an organizer plan. Returns a checkout link.", method: "POST", path: "organizations/{organizationId}/billing/checkout", handler: route(orgCheckout, "POST"), body: organizerCheckoutSchema },
+  { name: "change_workspace_subscription", title: "Change workspace plan", description: "Change, cancel or resume the workspace's organizer plan. Confirm with the host first.", method: "POST", path: "organizations/{organizationId}/billing/subscription", handler: route(orgSubscription, "POST"), body: organizerSubscriptionActionSchema, destructive: true, unlisted: true },
+  { name: "start_workspace_checkout", title: "Buy a workspace plan", description: "Start Stripe checkout for an organizer plan. Returns a checkout link.", method: "POST", path: "organizations/{organizationId}/billing/checkout", handler: route(orgCheckout, "POST"), body: organizerCheckoutSchema, unlisted: true },
 
   // ---------- Clients ----------
   { name: "list_clients", title: "List clients", description: "The workspace's clients.", method: "GET", path: "organizations/{organizationId}/clients", handler: route(orgClients, "GET"), readOnly: true },
@@ -292,11 +300,11 @@ export const MCP_TOOLS: McpTool[] = [
   { name: "delete_client", title: "Delete a client", description: "Delete a client (their events stay).", method: "DELETE", path: "organizations/{organizationId}/clients/{clientId}", handler: route(orgClient, "DELETE"), destructive: true },
 
   // ---------- Webhooks ----------
-  { name: "list_webhooks", title: "List webhooks", description: "Webhook endpoints that get RSVP and event updates (e.g. Zapier, Make).", method: "GET", path: "organizations/{organizationId}/webhooks", handler: route(orgWebhooks, "GET"), readOnly: true },
-  { name: "create_webhook", title: "Add a webhook", description: "Send event updates to an https URL. Returns the signing secret once.", method: "POST", path: "organizations/{organizationId}/webhooks", handler: route(orgWebhooks, "POST"), body: webhookInputSchema },
-  { name: "update_webhook", title: "Update a webhook", description: "Change a webhook's URL, events or turn it on/off.", method: "PATCH", path: "organizations/{organizationId}/webhooks/{webhookId}", handler: route(orgWebhook, "PATCH"), body: webhookUpdateSchema },
-  { name: "delete_webhook", title: "Delete a webhook", description: "Remove a webhook.", method: "DELETE", path: "organizations/{organizationId}/webhooks/{webhookId}", handler: route(orgWebhook, "DELETE"), destructive: true },
-  { name: "send_test_webhook", title: "Send a test webhook", description: "Send a test delivery to a webhook.", method: "POST", path: "organizations/{organizationId}/webhooks/{webhookId}/test", handler: route(orgWebhookTest, "POST") },
+  { name: "list_webhooks", title: "List webhooks", description: "Webhook endpoints that get RSVP and event updates (e.g. Zapier, Make).", method: "GET", path: "organizations/{organizationId}/webhooks", handler: route(orgWebhooks, "GET"), readOnly: true, unlisted: true },
+  { name: "create_webhook", title: "Add a webhook", description: "Send event updates to an https URL. Returns the signing secret once.", method: "POST", path: "organizations/{organizationId}/webhooks", handler: route(orgWebhooks, "POST"), body: webhookInputSchema, unlisted: true, outside: true },
+  { name: "update_webhook", title: "Update a webhook", description: "Change a webhook's URL, events or turn it on/off.", method: "PATCH", path: "organizations/{organizationId}/webhooks/{webhookId}", handler: route(orgWebhook, "PATCH"), body: webhookUpdateSchema, unlisted: true, outside: true },
+  { name: "delete_webhook", title: "Delete a webhook", description: "Remove a webhook.", method: "DELETE", path: "organizations/{organizationId}/webhooks/{webhookId}", handler: route(orgWebhook, "DELETE"), destructive: true, unlisted: true },
+  { name: "send_test_webhook", title: "Send a test webhook", description: "Send a test delivery to a webhook.", method: "POST", path: "organizations/{organizationId}/webhooks/{webhookId}/test", handler: route(orgWebhookTest, "POST"), unlisted: true, outside: true },
 ];
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;

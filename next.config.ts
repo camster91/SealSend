@@ -31,8 +31,10 @@ const nextConfig: NextConfig = {
       { source: '/.well-known/oauth-authorization-server', destination: '/api/oauth/metadata' },
       { source: '/.well-known/oauth-authorization-server/:path*', destination: '/api/oauth/metadata' },
       { source: '/.well-known/openid-configuration', destination: '/api/oauth/metadata' },
+      { source: '/.well-known/oauth-protected-resource/mcp', destination: '/api/oauth/resource-metadata?for=directory' },
       { source: '/.well-known/oauth-protected-resource', destination: '/api/oauth/resource-metadata' },
       { source: '/.well-known/oauth-protected-resource/:path*', destination: '/api/oauth/resource-metadata' },
+      { source: '/.well-known/openai-apps-challenge', destination: '/api/openai-challenge' },
     ];
   },
   async headers() {
