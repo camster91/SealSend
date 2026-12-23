@@ -1,5 +1,4 @@
 import type { Faq } from "@/components/marketing/FaqList";
-import { BETA_MODE } from "@/lib/constants";
 import { PAID_CAPACITY_ANSWER } from "@/lib/pricing-copy";
 
 const guestsQuestion: Faq = {
@@ -29,11 +28,11 @@ const betaHomeFaqs: Faq[] = [
   },
 ];
 
-const paidHomeFaqs: Faq[] = [
+const paidHomeFaqs = (textsAvailable: boolean): Faq[] => [
   guestsQuestion,
   {
     question: "How do I send the invitation?",
-    answer: "Share your event link wherever you already talk, or have SealSend deliver it to your guests' inboxes. With an Event Pass or Pro you can also send it as a text message.",
+    answer: `Share your event link wherever you already talk, or have SealSend deliver it to your guests' inboxes.${textsAvailable ? " With an Event Pass or Pro you can also send it as a text message." : ""}`,
   },
   {
     question: "What about my second event?",
@@ -46,7 +45,10 @@ const paidHomeFaqs: Faq[] = [
   },
 ];
 
-/** Home page questions for the beta or the paid launch; the page and its FAQ JSON-LD both use this list. */
-export function homeFaqs(betaMode: boolean = BETA_MODE): Faq[] {
-  return betaMode ? betaHomeFaqs : paidHomeFaqs;
+/**
+ * Home page questions for the beta or the paid launch; the page and its FAQ JSON-LD both use this list.
+ * Texts are mentioned only while SealSend can send them (`textsAvailable`).
+ */
+export function homeFaqs(betaMode: boolean, textsAvailable: boolean): Faq[] {
+  return betaMode ? betaHomeFaqs : paidHomeFaqs(textsAvailable);
 }

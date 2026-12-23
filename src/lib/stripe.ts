@@ -41,7 +41,7 @@ export async function createCheckoutSession({
         currency: "usd",
         product_data: {
           name: `SealSend ${EVENT_PASS.name} — "${eventTitle}"`,
-          description: `One event for up to ${EVENT_PASS.guestsPerEvent} guests: email and SMS invitations, guest tags, announcements, sign-up board, analytics, co-hosts, and no SealSend badge.`,
+          description: `One event for up to ${EVENT_PASS.guestsPerEvent} guests: email invitations, guest tags, announcements, sign-up board, analytics, co-hosts, and no SealSend badge.`,
         },
         unit_amount: EVENT_PASS.priceCents,
       },
