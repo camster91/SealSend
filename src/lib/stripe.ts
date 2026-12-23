@@ -5,7 +5,7 @@ import { automaticTaxCheckoutParams } from "@/lib/billing";
 let stripeInstance: Stripe | null = null;
 let stripeInstanceKey: string | null = null;
 
-// The key can change while the Worker runs (Settings > Email, SMS and payments),
+// The key can change while the Worker runs (Settings > Email, SMS, payments and AI),
 // so the client is rebuilt whenever the key in process.env changes.
 export function getStripe(): Stripe {
   const key = process.env.STRIPE_SECRET_KEY;

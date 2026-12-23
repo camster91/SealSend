@@ -130,7 +130,7 @@ test('refund policy covers each purchase and how to ask', async () => {
 
 test('privacy and support explain billing once paid plans are on', async () => {
   const privacy = await read('src/app/(marketing)/privacy/page.tsx');
-  assert.match(privacy, /Last updated: December 12, 2026/);
+  assert.match(privacy, /Last updated: December 23, 2026/);
   assert.match(privacy, /go straight to Stripe and we never see or store your full card number/);
   assert.match(privacy, /customer ID/);
   assert.match(privacy, /generally six years in Canada/);

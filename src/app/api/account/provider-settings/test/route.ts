@@ -21,8 +21,8 @@ export async function POST() {
     await sendEmail({
       to: account.email,
       subject: "SealSend test email",
-      html: "<p>This is a test from Settings &gt; Email and SMS. Your Mailgun keys work.</p>",
-      text: "This is a test from Settings > Email and SMS. Your Mailgun keys work.",
+      html: "<p>This is a test from Settings &gt; Email, SMS, payments and AI. Your Mailgun keys work.</p>",
+      text: "This is a test from Settings > Email, SMS, payments and AI. Your Mailgun keys work.",
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";

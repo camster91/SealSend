@@ -20,8 +20,8 @@ export default function PrivacyPage() {
     <div className="mx-auto max-w-3xl px-4 py-16 leading-relaxed text-neutral-700 sm:px-6 sm:py-24">
       <h1 className="mb-4 font-display text-5xl text-ink sm:text-6xl">Privacy Policy</h1>
       {BETA_MODE
-        ? <p className="mb-10 text-sm text-neutral-600">Last updated: October 10, 2026</p>
-        : <p className="mb-10 text-sm text-neutral-600">Last updated: December 12, 2026</p>}
+        ? <p className="mb-10 text-sm text-neutral-600">Last updated: December 23, 2026</p>
+        : <p className="mb-10 text-sm text-neutral-600">Last updated: December 23, 2026</p>}
 
       <div className="prose prose-neutral max-w-none space-y-6">
         <section>
@@ -68,6 +68,7 @@ export default function PrivacyPage() {
           <h2 className={h2Class}>3. Guest data and the host&apos;s role</h2>
           <p>The host decides what guest data to upload and is responsible for having permission to contact those guests. SealSend handles that data on the host&apos;s behalf, only to run the Service.</p>
           <p>Hosts can also set up webhooks and client review links. These send event data to places the host chooses. We do not control those places.</p>
+          <p>Hosts can connect an AI app, such as Claude or ChatGPT, to their account. Nothing is shared until the host connects it and presses Allow. After that, the app can see and change what the host can, including guest lists and RSVPs, when the host asks it to. What it reads goes to the company behind that app, under that company&apos;s privacy policy. The host can disconnect it any time in Settings.</p>
         </section>
 
         <section>
