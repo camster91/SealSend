@@ -1,5 +1,5 @@
 import { BETA_MODE } from "@/lib/constants";
-import { PAID_CAPACITY_ANSWER } from "@/lib/pricing-copy";
+import { NEEDS_PASS_NOTE, PAID_CAPACITY_ANSWER } from "@/lib/pricing-copy";
 
 export interface UseCaseData {
   slug: string;
@@ -70,14 +70,14 @@ export const USE_CASES: Record<string, UseCaseData> = {
     heroSubtext: "For clubs, neighbours, volunteers and small groups who meet again and again.",
     benefits: [
       { icon: "Users", title: "One list of replies", description: "See who's coming, who can't make it and who hasn't answered, without searching the group chat." },
-      { icon: "ClipboardList", title: "Who's bringing what", description: "Add a sign-up list for dishes, supplies or volunteer jobs." },
-      { icon: "Share2", title: "Share the work", description: "Invite a co-host, or give a helper access to check people in at the door." },
+      { icon: "ClipboardList", title: "Who's bringing what", description: `Add a sign-up list for dishes, supplies or volunteer jobs.${NEEDS_PASS_NOTE}` },
+      { icon: "Share2", title: "Share the work", description: `Invite a co-host, or give a helper access to check people in at the door.${NEEDS_PASS_NOTE}` },
       { icon: "Calendar", title: "Set up the next one faster", description: "Start the next event from the last one, choose a new schedule, and decide whether to keep the guest list." },
     ],
     faqs: [
       { question: "We meet every month. How many events can we run?", answer: costAndCapacityAnswer },
       { question: "Do members need an account?", answer: "No. They open the link and reply, with no account or app." },
-      { question: "Can several organizers help?", answer: "Yes. Invite co-hosts, or helpers who only check people in." },
+      { question: "Can several organizers help?", answer: `Yes. Invite co-hosts, or helpers who only check people in.${NEEDS_PASS_NOTE}` },
       { question: "Can we sell tickets or collect donations?", answer: "No. SealSend is for invitations, replies and check-in." },
     ],
     ctaText: "Start a club event",
@@ -98,7 +98,7 @@ export const USE_CASES: Record<string, UseCaseData> = {
       { icon: "Palette", title: "A design that feels like yours", description: "Choose a wedding design or upload your own invitation, then add your photo and colours." },
       { icon: "ClipboardList", title: "Ask what the caterer needs", description: "Collect plus-ones, dietary needs and your own questions, such as meal choice." },
       { icon: "BarChart3", title: "See who hasn't answered", description: "Your guest list shows every reply, so you know who to ask before the deadline." },
-      { icon: "Users", title: "Hand the door to a friend", description: "Invite a co-host, and let someone check guests in from their phone on the day." },
+      { icon: "Users", title: "Hand the door to a friend", description: `Invite a co-host, and let someone check guests in from their phone on the day.${NEEDS_PASS_NOTE}` },
     ],
     faqs: [
       { question: "How many guests can I invite?", answer: costAndCapacityAnswer },
