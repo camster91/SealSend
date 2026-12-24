@@ -43,11 +43,11 @@ export async function POST(
 
     if (!event) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-    // Tier gate: tags require standard or premium (unlocked in beta)
+    // Tier gate: tags need an Event Pass, a legacy paid tier or Pro (unlocked in beta)
     const accountPlan = await getUserTier(event.user_id);
     if (!canUseFeature(accountPlan, event.tier as EventTier, "guestTags")) {
       return NextResponse.json(
-        { error: "Guest tags require a Standard or Premium upgrade" },
+        { error: "Guest tags need an Event Pass or SealSend Pro." },
         { status: 403 }
       );
     }

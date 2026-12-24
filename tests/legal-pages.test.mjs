@@ -10,7 +10,7 @@ test('terms name the operator, address, governing law and licence', async () => 
   assert.match(terms, /SENDER_POSTAL_ADDRESS/);
   const legal = await read('src/lib/legal.ts');
   assert.match(legal, /Ashbi Design/);
-  assert.match(legal, /95 Ellesmere Road Suite 1006/);
+  assert.match(legal, /25 Adelaide St E, Suite 1717 1096/);
   assert.match(terms, /Ontario/);
   assert.match(terms, /AGPL/);
   assert.match(terms, /Last updated: October 6, 2026/);

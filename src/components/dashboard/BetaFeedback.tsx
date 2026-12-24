@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BETA_MODE } from "@/lib/constants";
 
 export function BetaFeedback() {
   const [open, setOpen] = useState(false);
@@ -19,7 +20,7 @@ export function BetaFeedback() {
     setBusy(false);
   }
   return <aside className="mt-8 rounded-xl border border-brand-200 bg-brand-50 p-5" aria-labelledby="beta-feedback-title">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="beta-feedback-title" className="font-semibold text-gray-900">Help shape the SealSend beta</h2><p className="mt-1 text-sm text-gray-600">Independent planners, community organizers, and small teams: tell us where your real workflow slows down.</p></div><button type="button" className="min-h-11 rounded-lg border border-brand-300 bg-white px-4 text-sm font-semibold text-brand-800" aria-expanded={open} aria-controls="beta-feedback-form" onClick={() => setOpen((value) => !value)}>{open ? "Close feedback" : "Share feedback"}</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="beta-feedback-title" className="font-semibold text-gray-900">{BETA_MODE ? "Help shape the SealSend beta" : "Help shape SealSend"}</h2><p className="mt-1 text-sm text-gray-600">Independent planners, community organizers, and small teams: tell us where your real workflow slows down.</p></div><button type="button" className="min-h-11 rounded-lg border border-brand-300 bg-white px-4 text-sm font-semibold text-brand-800" aria-expanded={open} aria-controls="beta-feedback-form" onClick={() => setOpen((value) => !value)}>{open ? "Close feedback" : "Share feedback"}</button></div>
     {open && <form id="beta-feedback-form" className="mt-5 space-y-4" onSubmit={submit}>
       <div><label htmlFor="feedback-category" className="text-sm font-medium">Area</label><select id="feedback-category" value={category} onChange={(event) => setCategory(event.target.value)} className="mt-1 block min-h-11 w-full rounded-lg border bg-white px-3"><option value="setup">Event setup</option><option value="ai_draft">AI draft</option><option value="guest_management">Guest management</option><option value="communications">Communications</option><option value="check_in">Check-in</option><option value="other">Other</option></select></div>
       <fieldset><legend className="text-sm font-medium">How useful was this workflow?</legend><div className="mt-2 flex gap-2">{[1,2,3,4,5].map((value) => <button key={value} type="button" aria-pressed={rating === value} onClick={() => setRating(value)} className={`min-h-11 min-w-11 rounded-lg border ${rating === value ? "border-brand-600 bg-brand-600 text-white" : "bg-white"}`}>{value}</button>)}</div></fieldset>
