@@ -5,6 +5,7 @@ import FeatureRows from "@/components/marketing/FeatureRows";
 import FaqList, { faqJsonLd, type Faq } from "@/components/marketing/FaqList";
 import CTASection from "@/components/marketing/CTASection";
 import { PRIMARY_CTA_NOTE, PrimaryCta } from "@/components/marketing/Cta";
+import { NEEDS_PASS_NOTE } from "@/lib/pricing-copy";
 
 export const metadata = createMetadata({
   title: "How SealSend Works: Invitations, RSVPs and Check-in",
@@ -24,7 +25,7 @@ const faqs: Faq[] = [
   { question: "Do guests need an account?", answer: "No. They open the link, reply, and can change their reply later." },
   { question: "Can I ask about allergies and plus-ones?", answer: "Yes. Turn on the questions you need, and add your own." },
   { question: "Do I need a scanner at the door?", answer: "No. Use any phone to tap names off. Some phone browsers can also scan guests' QR codes, so try yours before the day." },
-  { question: "Can someone else run the door?", answer: "Yes. Give a helper check-in access to the event." },
+  { question: "Can someone else run the door?", answer: `Yes. Give a helper check-in access to the event.${NEEDS_PASS_NOTE}` },
   { question: "Does check-in work offline?", answer: "No. You need an internet connection, but you can print the guest list as a backup." },
 ];
 
