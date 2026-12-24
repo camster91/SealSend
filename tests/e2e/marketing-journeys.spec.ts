@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { openReadyPage } from "./page-ready";
+import { BETA_MODE } from "../../src/lib/constants";
+
+// The primary marketing CTA wording follows BETA_MODE (src/components/marketing/Cta.tsx).
+const PRIMARY_CTA = BETA_MODE ? "Create a free event" : "Plan your first event free";
 
 const publicRoutes = [
   "/",
@@ -147,9 +151,15 @@ test("marketing navigation reaches the beta entry and organizer pages", async ({
   await clubs.click();
   await expect(page).toHaveURL(/\/use-cases\/clubs-associations$/);
   await expect(page.locator("main h1")).toBeVisible();
-  await page.locator("main").getByRole("link", { name: "Create a free event" }).first().click();
+  await page.locator("main").getByRole("link", { name: PRIMARY_CTA }).first().click();
   await expect(page).toHaveURL(/\/signup$/);
-  await expect(page.locator("main")).toContainText(/beta/i);
+  if (BETA_MODE) {
+    await expect(page.locator("main")).toContainText(/beta/i);
+  } else {
+    // Paid plans are on sale: sign-up no longer promises the beta allowance.
+    await expect(page.getByRole("heading", { level: 1, name: "Let's make your invitation." })).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(/beta/i);
+  }
 });
 
 test("navbar controls wait for hydration before accepting input", async ({ page }) => {
