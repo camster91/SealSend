@@ -29,7 +29,7 @@ export function Welcome({ busy, invite, setInvite, openInvite, host, children }:
       <Heading title="Send the invitation. Know who’s coming." subtitle="Your guests just tap a link. No app or account needed." />
       <Button label="Sign in to host" disabled={busy} onPress={host} />
     </View>
-    <View style={welcome.promise}><View style={welcome.dot} /><Text style={welcome.promiseText}>Free during the beta: one active event, up to 100 guests.</Text></View>
+    <View style={welcome.promise}><View style={welcome.dot} /><Text style={welcome.promiseText}>Free for one event at a time.</Text></View>
     {children}
     <View style={welcome.guest}>
       {!showInvite ? <Button label="Got an invite? Open it here" secondary disabled={busy} onPress={() => setExpanded(true)} /> : <>

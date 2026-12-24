@@ -33,7 +33,7 @@ function useHostState() {
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const [password, setPassword] = useState('');
-  const [useCode, setUseCode] = useState(false);
+  const [useCode, setUseCode] = useState(true);
   const walkIn = useRef<{ eventId: string; item: WalkIn } | null>(null);
   const [events, setEvents] = useState<Event[]>([]);
   const [eventsLoaded, setEventsLoaded] = useState(false);
@@ -59,7 +59,7 @@ function useHostState() {
   const clearHostView = useCallback(() => {
     api.session = null;
     setRecoveryUnavailable(false); setHost(null); setEvents([]); setEventsLoaded(false); setAttendees([]); setSelected(null); setPendingDraft(null);
-    setEmail(''); setPassword(''); setUseCode(false); setCodeSent(false); setCode(''); walkIn.current = null; setTitle(''); setDescription(''); setLocation('');
+    setEmail(''); setPassword(''); setUseCode(true); setCodeSent(false); setCode(''); walkIn.current = null; setTitle(''); setDescription(''); setLocation('');
     setFilter(''); setDeletion(null); setUncertainCreate(false); setNeedsGuestRefresh(false); setPicker(null); setScan(false);
   }, []);
 

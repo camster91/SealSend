@@ -36,7 +36,7 @@ class IOSPrivacyManifestTest(unittest.TestCase):
     def test_emitted_root_manifest_matches_source_and_required_reasons(self):
         manifest = self.emitted_manifest()
         result = VERIFY.verify(ROOT / "apps/mobile/app.json", manifest)
-        self.assertEqual(result["iosBuildNumber"], "4")
+        self.assertEqual(result["iosBuildNumber"], "5")
         self.assertEqual(len(result["collectedDataTypes"]), 6)
         self.assertEqual(len(result["requiredReasonAPIs"]), 3)
 

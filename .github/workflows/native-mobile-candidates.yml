@@ -62,8 +62,8 @@ jobs:
           const config = JSON.parse(fs.readFileSync('apps/mobile/app.json', 'utf8')).expo;
           const icon = path.join('apps/mobile', config.icon.replace(/^\.\//, ''));
           if (config.android?.package !== 'com.ashbi.sealsend') throw new Error('Unexpected Android package');
-          if (config.version !== '0.1.0') throw new Error('Unexpected app version');
-          if (config.android?.versionCode !== 2) throw new Error('Expected unused Android versionCode 2');
+          if (config.version !== '1.0.0') throw new Error('Unexpected app version');
+          if (config.android?.versionCode !== 3) throw new Error('Expected unused Android versionCode 3');
           if (!fs.existsSync(icon)) throw new Error(`Configured icon is missing: ${icon}`);
           console.log(JSON.stringify({
             package: config.android.package,
