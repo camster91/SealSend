@@ -15,7 +15,7 @@ const betaHomeFaqs: Faq[] = [
   guestsQuestion,
   {
     question: "How do I send the invitation?",
-    answer: "Share your event link wherever you already talk: a group chat, a message or your own email. SealSend doesn't send text messages or emails to guests for you yet.",
+    answer: "Add your guests' email addresses and SealSend emails each of them an invitation, or share your event link yourself in a group chat or message. SealSend doesn't send text messages yet.",
   },
   {
     question: "What about my second event?",

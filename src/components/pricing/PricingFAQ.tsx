@@ -22,7 +22,7 @@ const betaFaqs = [
   {
     question: "How do guests get the invitation?",
     answer:
-      "You share your event link. SealSend doesn't send text messages or emails to guests for you yet.",
+      "SealSend can email your guests, or you can share your event link yourself. It doesn't send text messages yet.",
   },
   {
     question: "Do guests need an account or app?",
