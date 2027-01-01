@@ -118,7 +118,7 @@ jobs:
             echo 'This is not yet a signed TestFlight package, upload or device test.'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Retain archive for local signing
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sealsend-iphoneos-${{ github.sha }}
           path: ${{ runner.temp }}/sealsend-device-artifact/

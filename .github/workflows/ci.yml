@@ -136,7 +136,7 @@ jobs:
       - run: npm run mobile:export
       - name: Record upstream native tooling advisories
         run: npm audit --prefix apps/mobile --json > mobile-audit.json || test -s mobile-audit.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mobile-source-verification
           path: |
