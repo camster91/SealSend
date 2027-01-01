@@ -156,7 +156,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Retain AAB and provenance evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sealsend-android-native-candidate-${{ github.sha }}
           path: ${{ runner.temp }}/sealsend-android-artifact/
@@ -331,7 +331,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Retain archive, app and provenance evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sealsend-ios-native-candidate-${{ github.sha }}
           path: ${{ runner.temp }}/sealsend-ios-artifact/

@@ -52,7 +52,7 @@ jobs:
       - name: Verify bundle contents and remove generated development signature
         run: python3 scripts/mobile/verify-android-bundle.py --bundletool "$RUNNER_TEMP/bundletool.jar"
       - name: Retain bundle for owner upload signing
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sealsend-android-${{ github.sha }}
           path: ${{ runner.temp }}/sealsend-android-artifact/
