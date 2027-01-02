@@ -199,7 +199,7 @@ export const SOURCE_CODE_URL = process.env.NEXT_PUBLIC_SOURCE_CODE_URL || "https
 
 export const PUBLIC_PRICING_PLANS = [
   { id: "free", name: "Free", price: 0, period: "", description: "One small event, free", events: "1", guests: "50", features: ["Email invitations", "RSVP tracking", "Guest management", "\"Powered by SealSend\" badge"] },
-  { id: "event_pass", name: "Event Pass", price: EVENT_PASS.priceCents / 100, period: "/event", description: "Everything for one bigger event", events: "1", guests: "250", features: ["Email invitations", "Guest tags, announcements and sign-up board", "Analytics and up to 3 co-hosts", "No SealSend badge"] },
+  { id: "event_pass", name: "Event Pass", price: EVENT_PASS.priceCents / 100, period: "/event", description: "Everything for one bigger event", events: "1", guests: "250", features: ["Email invitations", "Guest tags, announcements and sign-up board", "Analytics and up to 2 co-hosts", "No SealSend badge"] },
   { id: "pro_annual", name: "SealSend Pro", price: 124.99, period: "/year", description: "For repeat hosts and event planners", events: "Unlimited", guests: "2,500", features: ["Every Event Pass feature, on every event", "Unlimited events", "2,500 guests per event"], popular: true },
 ] as const;
 

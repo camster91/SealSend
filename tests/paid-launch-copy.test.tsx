@@ -10,7 +10,8 @@ import { pricingFaqs } from '../src/components/pricing/PricingFAQ';
 import { BETA_MODE, EVENT_PASS, EVENT_PASS_TEXTS_FEATURE, PRO_ANNUAL, PUBLIC_PRICING_PLANS } from '../src/lib/constants';
 import { SUPPORT_EMAIL } from '../src/lib/legal';
 import { BETA_DEFAULT_DESCRIPTION, DEFAULT_DESCRIPTION, PAID_DEFAULT_DESCRIPTION, defaultDescription } from '../src/lib/metadata';
-import { PAID_CAPACITY_ANSWER } from '../src/lib/pricing-copy';
+import { getTeamMemberLimit } from '../src/lib/entitlements';
+import { NEEDS_PASS_NOTE, PAID_CAPACITY_ANSWER } from '../src/lib/pricing-copy';
 import { softwareApplicationJsonLd } from '../src/lib/structured-data';
 import { BETA_CAPACITY_ANSWER, USE_CASES, capacityAnswer } from '../src/lib/use-case-content';
 
@@ -48,6 +49,25 @@ test('paid copy takes its prices from the billing constants', () => {
   assert.ok(faqs.includes('$5'));
   const pro = PUBLIC_PRICING_PLANS.find(plan => plan.id === 'pro_annual')!;
   assert.equal(pro.price, PRO_ANNUAL.price, 'PUBLIC_PRICING_PLANS and PRO_ANNUAL disagree on the Pro price');
+});
+
+test('plan copy matches what each plan allows', async () => {
+  // Seats include the owner, so co-hosts are one fewer.
+  const pass = PUBLIC_PRICING_PLANS.find(plan => plan.id === 'event_pass')!;
+  assert.ok(pass.features.some(feature => feature.includes(`up to ${getTeamMemberLimit('free', 'event_pass') - 1} co-hosts`)));
+
+  // Free events have no helpers or sign-up list once paid plans are on, so those lines must say so.
+  assert.equal(getTeamMemberLimit('free', 'free'), 1);
+  assert.equal(NEEDS_PASS_NOTE, BETA_MODE ? '' : ' Needs an Event Pass or SealSend Pro.');
+  const clubs = USE_CASES['clubs-associations'];
+  for (const line of [clubs.benefits[1].description, clubs.benefits[2].description, clubs.faqs[2].answer, USE_CASES.weddings.benefits[3].description]) {
+    assert.ok(line.endsWith(BETA_MODE ? '.' : NEEDS_PASS_NOTE), line);
+  }
+  assert.match(await read('src/app/(marketing)/how-it-works/page.tsx'), /check-in access to the event\.\$\{NEEDS_PASS_NOTE\}/);
+
+  // Signed-in lines that name the beta must follow the switch.
+  assert.match(await read('src/components/dashboard/BetaFeedback.tsx'), /BETA_MODE \? "Help shape the SealSend beta" : "Help shape SealSend"/);
+  assert.match(await read('src/components/dashboard/CloneEventButton.tsx'), /The free \$\{BETA_MODE \? 'beta' : 'plan'\}/);
 });
 
 test('paid pricing FAQ answers refunds, renewal, currency and SMS credits', () => {

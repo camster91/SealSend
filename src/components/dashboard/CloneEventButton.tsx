@@ -1,5 +1,6 @@
 'use client';
 
+import { BETA_MODE } from '@/lib/constants';
 import { canSubmitRepeat } from '@/lib/repeat-event-choice';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -172,7 +173,7 @@ export function CloneEventButton({
                     <span className="block text-xs text-amber-800">
                       {eventStatus === 'published' ? 'Its invitation link will stop working for guests. ' : ''}
                       {mustArchiveSource
-                        ? 'The free beta has a one-active-event limit, so this one must be archived first. It stays in your history.'
+                        ? `The free ${BETA_MODE ? 'beta' : 'plan'} has a one-active-event limit, so this one must be archived first. It stays in your history.`
                         : 'Optional. It stays in your history.'}
                     </span>
                   </span>
