@@ -16,6 +16,7 @@ import {
 } from "@/lib/billing";
 import type { OrganizerPlan } from "@/lib/constants";
 import { EVENT_PASS, ORGANIZER_PLANS, SMS_TOP_UP } from "@/lib/constants";
+import { sendOrderConfirmation } from "@/lib/order-confirmation";
 import { grantSmsSegments, smsRestoreStatement, smsRevokeStatement, smsTopUpCredit } from "@/lib/sms-allowance";
 import {
   disputeKeepsFunds,
@@ -41,6 +42,7 @@ async function handleSmsTopUpCheckout(session: Stripe.Checkout.Session) {
   // The granted amount comes from server constants, never from metadata.
   await grantSmsSegments(eventId, SMS_TOP_UP.segments, "sms_top_up", `stripe:${session.id}`);
   await recordActivationEventSafely({ name: "checkout_completed", userId, eventId, metadata: { plan: "sms_top_up" } });
+  await sendOrderConfirmation("sms_top_up", session, { userId, eventId });
 }
 
 async function handleEventCheckout(session: Stripe.Checkout.Session) {
@@ -70,6 +72,8 @@ async function handleEventCheckout(session: Stripe.Checkout.Session) {
   }
   const userId = session.metadata?.userId;
   await recordActivationEventSafely({ name: "checkout_completed", userId, eventId, metadata: { plan: tier } });
+  // Older one-time tiers are no longer sold and have no refund terms to quote.
+  if (tierKey === "event_pass") await sendOrderConfirmation("event_pass", session, { userId, eventId });
 }
 
 const VALID_SUBSCRIPTION_TIERS = ["pro_annual"];
@@ -106,6 +110,7 @@ async function handleSubscriptionCheckout(session: Stripe.Checkout.Session) {
     [userId, stripeCustomerId, stripeSubscriptionId, tier, billing ?? null, "active", new Date().toISOString()]
   );
   await recordActivationEventSafely({ name: "checkout_completed", userId, metadata: { plan: tier } });
+  await sendOrderConfirmation("pro_annual", session, { userId });
 }
 
 function idOf(value: string | { id: string } | null | undefined): string | null {
