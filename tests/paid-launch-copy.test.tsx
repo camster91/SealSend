@@ -183,3 +183,13 @@ test('privacy and support explain billing once paid plans are on', async () => {
   assert.match(support, /href="\/refunds"/);
   assert.match(support, /SealSend is a free beta/);
 });
+
+test('the beta copy says SealSend emails guests, and that texts are off', async () => {
+  const support = await read('src/app/(marketing)/support/page.tsx');
+  for (const copy of [text(homeFaqs(true, false)), text(pricingFaqs(true, false)), support]) {
+    assert.doesNotMatch(copy, /doesn't send text messages or emails|Emails and text messages to guests/);
+  }
+  assert.match(text(homeFaqs(true, false)), /SealSend emails each of them an invitation.*doesn't send text messages yet/);
+  assert.match(text(pricingFaqs(true, false)), /SealSend can email your guests.*doesn't send text messages yet/);
+  assert.match(support, /Invite guests by email or share your event link\. Text messages to guests, and payments, are turned off for now\./);
+});
