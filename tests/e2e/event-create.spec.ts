@@ -1,4 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { BETA_MODE } from '../../src/lib/constants';
+
+// The primary marketing CTA wording follows BETA_MODE (src/components/marketing/Cta.tsx).
+const PRIMARY_CTA = BETA_MODE ? 'Create a free event' : 'Plan your first event free';
 
 test.describe('Protected event creation', () => {
   test('redirects unauthenticated visitors to login', async ({ page }) => {
@@ -9,8 +13,7 @@ test.describe('Protected event creation', () => {
 
   test('homepage CTA leads to account creation', async ({ page }) => {
     await page.goto('/');
-    // BETA_MODE is on, so the primary CTA is the beta variant (see src/components/marketing/Cta.tsx).
-    const cta = page.getByRole('main').getByRole('link', { name: 'Create a free event' }).first();
+    const cta = page.getByRole('main').getByRole('link', { name: PRIMARY_CTA }).first();
     await expect(cta).toHaveAttribute('href', '/signup');
     await Promise.all([
       page.waitForURL(/\/signup$/, { timeout: 15_000 }),

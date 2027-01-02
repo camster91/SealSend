@@ -56,11 +56,11 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     if (!event) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-    // Tier gate: sign-up board requires premium (unlocked in beta)
+    // Tier gate: the sign-up board needs an Event Pass, a legacy paid tier or Pro (unlocked in beta)
     const accountPlan = await getUserTier(event.user_id);
     if (!canUseFeature(accountPlan, event.tier as EventTier, "signupBoard")) {
       return NextResponse.json(
-        { error: "Sign-up board requires a Premium upgrade" },
+        { error: "The sign-up board needs an Event Pass or SealSend Pro." },
         { status: 403 }
       );
     }
