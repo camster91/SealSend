@@ -2,7 +2,7 @@
   "expo": {
     "name": "SealSend",
     "slug": "sealsend",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "scheme": "sealsend",
     "orientation": "default",
     "icon": "./assets/icon-1024.png",
@@ -13,7 +13,7 @@
       "config": {
         "usesNonExemptEncryption": false
       },
-      "buildNumber": "4",
+      "buildNumber": "5",
       "privacyManifests": {
         "NSPrivacyTracking": false,
         "NSPrivacyTrackingDomains": [],
@@ -110,7 +110,7 @@
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
-      "versionCode": 2
+      "versionCode": 3
     },
     "plugins": [
       [

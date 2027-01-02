@@ -16,9 +16,9 @@ from pathlib import Path
 from typing import Any
 
 
-EXPECTED_BUILD = "4"
-EXPECTED_VERSION = "0.1.0"
-EXPECTED_ANDROID_VERSION_CODE = 2
+EXPECTED_BUILD = "5"
+EXPECTED_VERSION = "1.0.0"
+EXPECTED_ANDROID_VERSION_CODE = 3
 EXPECTED_DATA_TYPES = [
     {
         "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeEmailAddress",

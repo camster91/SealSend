@@ -8,7 +8,7 @@ Verified 13 October 2026. Reuse Cameron's existing Apple and Google accounts. Th
 | Explicit Apple bundle ID | `com.ashbi.sealsend`, registered and observed in Identifiers |
 | App Store Connect name / app ID | SealSend / `6822377285` |
 | SKU / language | `sealsend-ios` / English (Canada), `en-CA` |
-| Apple state | Created; initial store version 1.0 is Prepare for Submission. Source version remains 0.1.0; align the store draft before public submission. |
+| Apple state | Created; initial store version 1.0 is Prepare for Submission. The store draft needs version 1.0.0 to match the source. |
 | Google owner | Ashbi Design, organization account `4743214850621961541`, authenticated inventory observed earlier on 13 October |
 | Android package | `com.ashbi.sealsend` in source; no SealSend record appeared in the observed five-app Play inventory |
 
