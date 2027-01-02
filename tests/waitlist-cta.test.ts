@@ -40,6 +40,16 @@ test('billing-unavailable state renders a working waitlist path', () => {
   assert.match(waitlistSrc, /role="status"|role="alert"/, 'waitlist form must expose an accessible status/error');
 });
 
+test('every page with pricing cards passes the real Pro availability', () => {
+  for (const page of ['src/app/(marketing)/pricing/page.tsx', 'src/app/(marketing)/use-cases/[useCase]/page.tsx']) {
+    assert.match(
+      readFileSync(path.join(root, page), 'utf8'),
+      /<PricingCards\s+annualCheckoutAvailable=\{isAnnualProCheckoutAvailable\(\)\}/,
+      `${page} must not fall back to the waitlist while Pro is on sale`
+    );
+  }
+});
+
 test('billing-ready state keeps the checkout CTA', () => {
   assert.match(
     cardsSrc,

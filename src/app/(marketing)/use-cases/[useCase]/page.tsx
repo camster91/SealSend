@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { USE_CASES, USE_CASE_SLUGS } from "@/lib/use-case-content";
+import { isAnnualProCheckoutAvailable } from "@/lib/billing";
 import { BETA_MODE } from "@/lib/constants";
 import { createMetadata } from "@/lib/metadata";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
@@ -76,7 +77,7 @@ export default async function UseCasePage({
           </p>
         </div>
         <div className="mx-auto mt-10 max-w-7xl">
-          <PricingCards />
+          <PricingCards annualCheckoutAvailable={isAnnualProCheckoutAvailable()} />
         </div>
       </section>
 
