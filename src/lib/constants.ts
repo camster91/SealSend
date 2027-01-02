@@ -8,9 +8,9 @@ import type { LucideIcon } from "lucide-react";
 /**
  * BETA MODE - When true, paid checkout is hidden and accounts receive the
  * bounded controlled-beta entitlement: one active event for up to 100 guests.
- * Set to false only after every mandatory paid-launch gate passes.
+ * Set to false only after every mandatory paid-launch gate passes (paid plans go live Jan 1, 2027).
  */
-export const BETA_MODE = true;
+export const BETA_MODE = false;
 
 /**
  * Feature flags for gradual rollout
