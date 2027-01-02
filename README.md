@@ -1,8 +1,25 @@
 # SealSend
 
-Digital invitations with RSVP tracking, guest messaging and check-in, for one-off hosts and event planners.
+Make an online invitation, share the link and see who's coming. Your guests reply without making an account. It's free to start.
 
-SealSend lets a host design an invitation, send it by email or SMS, and watch responses come in. Guests RSVP from a public event page without creating an account. Planners who run events for clients get team workspaces, their own branding, client review links and webhooks into their other tools. It is a full-stack Next.js app backed by SQLite (Cloudflare D1 in production), with Stripe billing and Mailgun/Twilio delivery.
+**[Try it at sealsend.app](https://sealsend.app)**
+
+<p>
+  <img src="public/brand/screens/invitation.webp" width="30%" alt="An invitation on a phone, with buttons to reply">
+  <img src="public/brand/screens/replies.webp" width="30%" alt="The host's list of who is going, maybe and not going">
+  <img src="public/brand/screens/check-in.webp" width="30%" alt="Checking guests in at the door on a phone">
+</p>
+
+## How it works
+
+1. Add the event name, date and place, and pick a design.
+2. Share the link in a group chat or anywhere else.
+3. See who replied, who they're bringing and any allergies.
+4. Check guests in at the door from your phone.
+
+There are also tools for people who plan events for clients: team accounts, your own branding and a page where the client can follow the replies.
+
+The rest of this page is for developers. SealSend is a Next.js app that runs on Cloudflare, with Stripe for payments and Mailgun and Twilio for email and texts.
 
 ## Features
 

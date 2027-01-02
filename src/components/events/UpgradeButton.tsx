@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BETA_MODE, EVENT_PASS } from "@/lib/constants";
+import { describeCheckoutError } from "@/lib/checkout-client";
 import { isEventTierUpgrade } from "@/lib/entitlements";
 
 interface UpgradeButtonProps {
@@ -36,10 +37,10 @@ export function UpgradeButton({ eventId, currentTier }: UpgradeButtonProps) {
         body: JSON.stringify({ eventId, tier: "event_pass" }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
 
       if (!res.ok) {
-        setCheckoutError(data.error || "Failed to create checkout session");
+        setCheckoutError(describeCheckoutError(res.status, data));
         return;
       }
 

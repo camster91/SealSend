@@ -7,8 +7,10 @@ import PricingTeaser from "@/components/marketing/PricingTeaser";
 import FaqList, { faqJsonLd } from "@/components/marketing/FaqList";
 import { homeFaqs } from "@/components/marketing/home-faqs";
 import { JsonLd } from "@/components/marketing/JsonLd";
+import { BETA_MODE } from "@/lib/constants";
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE } from "@/lib/metadata";
 import { softwareApplicationJsonLd } from "@/lib/structured-data";
+import { isTwilioConfigured } from "@/lib/twilio";
 
 export const metadata: Metadata = {
   title: { absolute: DEFAULT_TITLE },
@@ -16,9 +18,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-const faqs = homeFaqs();
-
 export default function Home() {
+  const faqs = homeFaqs(BETA_MODE, isTwilioConfigured());
   return (
     <>
       <JsonLd data={[softwareApplicationJsonLd(), faqJsonLd(faqs)]} />

@@ -34,12 +34,12 @@ const SECRET_NAMES = [
 ] as const;
 
 // Safe defaults that match the controlled beta (see CLAUDE.md and DEPLOYMENT_READINESS.md).
-// Payments stay test-only and every automation stays off until you change them here.
+// Payments are live (PAYMENTS_TEST_ONLY "false", paid plans from Jan 1, 2027); every automation stays off until you change it here.
 // Email is open (sends only once FROM_EMAIL or Mailgun secrets are configured) and the native mobile API is enabled.
 const PLAIN_VALUES = {
   // Override with NEXT_PUBLIC_SITE_URL at build time for a workers.dev rehearsal, so links don't point at production.
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL ?? "https://sealsend.app",
-  PAYMENTS_TEST_ONLY: "true",
+  PAYMENTS_TEST_ONLY: "false",
   // "true" turns on Stripe Tax for every Checkout session (and requires a billing address). Set up Stripe Tax first.
   STRIPE_AUTOMATIC_TAX: "false",
   COMMUNICATIONS_TEST_ONLY: "false",

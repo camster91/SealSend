@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { BETA_MODE } from '../../src/lib/constants';
 
 test('navigation and pricing expose one accessible control per action', async ({ page }) => {
   await page.goto('/pricing');
   await expect(page.locator('a button')).toHaveCount(0);
-  await expect(page.locator('article').getByRole('link', { name: 'Create a free event' })).toHaveCount(1);
+  // The controlled beta shows one beta card; paid plans show the free card's own start link.
+  await expect(page.locator('article').getByRole('link', { name: BETA_MODE ? 'Create a free event' : 'Start free' })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Test billing setup pending' })).toHaveCount(0);
 
   const mobileToggle = page.getByRole('button', { name: 'Toggle mobile navigation menu' });
@@ -20,11 +22,11 @@ test('navigation and pricing expose one accessible control per action', async ({
   }
 
   // FAQ answers are native <details>, so they open with the platform's own keyboard and AT support.
-  const faq = page.locator('details', { has: page.locator('summary', { hasText: /what is included in the free beta/i }) });
+  const faq = page.locator('details', { has: page.locator('summary', { hasText: BETA_MODE ? /what is included in the free beta/i : /how many events can I create for free/i }) });
   await expect(faq).not.toHaveAttribute('open', '');
   await faq.locator('summary').click();
   await expect(faq).toHaveAttribute('open', '');
-  await expect(faq.getByText(/one active event for up to 100 guests/i)).toBeVisible();
+  await expect(faq.getByText(BETA_MODE ? /one active event for up to 100 guests/i : /one active event at a time, for up to 50 guests/i)).toBeVisible();
 });
 
 test('paid plan intent survives signup and sign-in routing', async ({ page }) => {
@@ -60,7 +62,9 @@ test('organizer use cases are reachable and legacy links redirect', async ({ pag
     await expect(page.locator('main').locator(`a[href="${route}"]`)).toHaveCount(1);
     const response = await page.goto(route);
     expect(response?.status()).toBeLessThan(400);
-    await expect(page.getByText(/^Run one active event with up to 100 guests\./i)).toBeVisible();
+    await expect(BETA_MODE
+      ? page.getByText(/^Run one active event with up to 100 guests\./i)
+      : page.getByText('Start free, add an Event Pass for a bigger event, or choose Pro if you host all year.', { exact: true })).toBeVisible();
     await page.goBack();
   }
 

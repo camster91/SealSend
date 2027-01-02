@@ -128,7 +128,7 @@ export function EventPassOffer({ eventId, className }: { eventId: string; classN
     <section aria-labelledby="event-pass-offer" className={cn("space-y-3 rounded-2xl border border-ink/20 bg-white p-4 sm:p-5", className)}>
       <h2 id="event-pass-offer" className="text-sm font-semibold text-ink">{`Finish your ${EVENT_PASS.name}`}</h2>
       <p className="text-sm text-ink/80">
-        {`${EVENT_PASS_PRICE} once for this event: up to ${EVENT_PASS.guestsPerEvent} guests, SMS invites, updates, analytics and no SealSend badge.`}
+        {`${EVENT_PASS_PRICE} once for this event: up to ${EVENT_PASS.guestsPerEvent} guests, updates, analytics and no SealSend badge.`}
       </p>
       <CheckoutButton plan="event_pass" eventId={eventId}>{`Get ${EVENT_PASS.name} — ${EVENT_PASS_PRICE}`}</CheckoutButton>
       <p className="text-xs text-muted-foreground">You can also add it later from your event page.</p>

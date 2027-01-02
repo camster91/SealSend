@@ -32,7 +32,12 @@ export async function POST() {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://sealsend.app";
 
   try {
-    const session = await getStripe().billingPortal.sessions.create(buildBillingPortalParams({ customerId, siteUrl }));
+    // Made when the Stripe key is saved (src/lib/provider-setup.ts). Without one, Stripe uses its dashboard default.
+    const configuration = process.env.STRIPE_PORTAL_CONFIGURATION_ID;
+    const session = await getStripe().billingPortal.sessions.create({
+      ...buildBillingPortalParams({ customerId, siteUrl }),
+      ...(configuration ? { configuration } : {}),
+    });
     if (!session.url) {
       return NextResponse.json({ error: "Failed to open billing" }, { status: 500 });
     }

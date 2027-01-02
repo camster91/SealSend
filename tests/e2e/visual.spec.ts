@@ -1,6 +1,10 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { BETA_MODE } from '../../src/lib/constants';
+
+// The pricing page headline follows BETA_MODE (src/components/pricing/PricingHeader.tsx).
+const PRICING_HEADING = BETA_MODE ? /run one complete event, free, during the beta/i : /pay for one event, or host all year/i;
 
 test('captures the homepage and login experience for visual review', async ({ page }, testInfo) => {
   const output = path.resolve('qa-screenshots');
@@ -13,7 +17,7 @@ test('captures the homepage and login experience for visual review', async ({ pa
   await page.screenshot({ path: path.join(output, `${prefix}-homepage.png`), fullPage: true, scale: 'css' });
 
   await page.goto('/pricing');
-  await expect(page.getByRole('heading', { level: 1, name: /run one complete event, free, during the beta/i })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: PRICING_HEADING })).toBeVisible();
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(output, `${prefix}-pricing.png`), fullPage: true, scale: 'css' });
 

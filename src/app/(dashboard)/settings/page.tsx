@@ -244,11 +244,13 @@ export default function SettingsPage() {
           {(ready) => (
             <Card>
               <CardHeader>
-                <CardTitle>Email, SMS and payments</CardTitle>
+                <CardTitle>Email, SMS, payments and AI</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm text-gray-600">
                 <p>Email is {ready.email ? "on" : "off"}, text messages are {ready.sms ? "on" : "off"} and Stripe keys are {ready.payments ? "saved" : "not saved"}. Only you, the site owner, can see this.</p>
-                <Link href="/settings/email-sms" className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline">Manage Mailgun, Twilio and Stripe keys →</Link>
+                <Link href="/settings/email-sms" className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline">Connect Mailgun, Twilio, Stripe and OpenAI →</Link>
+                <br />
+                <Link href="/settings/app-directories" className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline">Get listed in Claude and ChatGPT →</Link>
               </CardContent>
             </Card>
           )}

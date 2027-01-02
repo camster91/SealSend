@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PaidTerms } from "@/components/marketing/legal/PaidTerms";
 import { BETA_MODE } from "@/lib/constants";
 import { SENDER_LEGAL_NAME, SENDER_POSTAL_ADDRESS, SUPPORT_EMAIL } from "@/lib/legal";
+import { isTwilioConfigured } from "@/lib/twilio";
 
 export const metadata: Metadata = {
   title: "Terms of Service - SealSend",
@@ -15,7 +16,7 @@ const h2Class = "mb-3 mt-10 text-xl font-semibold text-ink";
 // The paid-launch terms are a draft for owner/legal review (see PaidTerms.tsx);
 // the beta terms below stay in force until BETA_MODE is turned off.
 export default function TermsPage() {
-  if (!BETA_MODE) return <PaidTerms />;
+  if (!BETA_MODE) return <PaidTerms textsAvailable={isTwilioConfigured()} />;
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 leading-relaxed text-neutral-700 sm:px-6 sm:py-24">
       <h1 className="mb-4 font-display text-5xl text-ink sm:text-6xl">Terms of Service</h1>

@@ -25,7 +25,8 @@ import {
 
 export const PAID_TERMS_LAST_UPDATED = "December 12, 2026";
 
-export function PaidTerms() {
+/** `textsAvailable`: whether SealSend can send texts today. The terms only sell texts while it can. */
+export function PaidTerms({ textsAvailable }: { textsAvailable: boolean }) {
   const supportLink = <a href={`mailto:${SUPPORT_EMAIL}`} className={linkClass}>{SUPPORT_EMAIL}</a>;
   return (
     <div className={legalPageClass}>
@@ -54,16 +55,16 @@ export function PaidTerms() {
           <p>All prices are in US dollars (USD). The current plans are:</p>
           <ul className={listClass}>
             <li><strong>Free:</strong> one active event for up to {FREE_GUESTS} guests, with no charge.</li>
-            <li><strong>Event Pass:</strong> {EVENT_PASS_PRICE} USD, paid once for one event. It covers up to {EVENT_PASS.guestsPerEvent} guests and {EVENT_PASS.smsSegmentsIncluded} SMS segments for that event.</li>
-            <li><strong>SMS top-up:</strong> {SMS_TOP_UP_PRICE} USD for {SMS_TOP_UP.segments} more SMS segments for an event that has an Event Pass.</li>
+            <li><strong>Event Pass:</strong> {EVENT_PASS_PRICE} USD, paid once for one event. It covers up to {EVENT_PASS.guestsPerEvent} guests{textsAvailable && <> and {EVENT_PASS.smsSegmentsIncluded} SMS segments</>} for that event.</li>
+            {textsAvailable && <li><strong>SMS top-up:</strong> {SMS_TOP_UP_PRICE} USD for {SMS_TOP_UP.segments} more SMS segments for an event that has an Event Pass.</li>}
             <li><strong>SealSend Pro:</strong> {PRO_PRICE} USD a year, renewing automatically. It covers unlimited events with up to {PRO_GUESTS} guests each.</li>
           </ul>
           <p>The <Link href="/pricing" className={linkClass}>pricing page</Link> lists what each plan includes. We show you the price before you pay.</p>
         </section>
 
         <section>
-          <h2 className={h2Class}>5. Event Pass and SMS top-ups</h2>
-          <p>An Event Pass is a one-time payment for a single event. It is not a subscription and does not renew. It stays with the event you bought it for and cannot be moved to another event. SMS segments from an Event Pass, and any top-ups you add, also stay with that event.</p>
+          <h2 className={h2Class}>5. Event Pass{textsAvailable && " and SMS top-ups"}</h2>
+          <p>An Event Pass is a one-time payment for a single event. It is not a subscription and does not renew. It stays with the event you bought it for and cannot be moved to another event.{textsAvailable && " SMS segments from an Event Pass, and any top-ups you add, also stay with that event."}</p>
         </section>
 
         <section>

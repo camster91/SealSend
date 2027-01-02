@@ -7,19 +7,38 @@ import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import type { AuthUser } from "@/lib/auth/types";
 import { withMobileContext } from "@/lib/auth/mobile-context";
-import { MCP_TOOLS, findTool, inputSchema, pathParams, wrapsBody, type McpTool } from "./tools";
+import { MCP_TOOLS, findTool as findAnyTool, inputSchema, pathParams, wrapsBody, type McpTool } from "./tools";
 
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
 const MAX_TEXT = 200_000;
 
-export const SERVER_INSTRUCTIONS = [
-  "SealSend is a digital invitation and RSVP app. These tools act as the signed-in host and can do everything the website can.",
+/** "full" has every feature. "directory" is the address listed in Claude's and ChatGPT's directories. */
+export type McpProfile = "full" | "directory";
+
+function toolsFor(profile: McpProfile): McpTool[] {
+  return profile === "directory" ? MCP_TOOLS.filter((tool) => !tool.unlisted) : MCP_TOOLS;
+}
+
+function findTool(name: string, profile: McpProfile): McpTool | undefined {
+  const tool = findAnyTool(name);
+  return profile === "directory" && tool?.unlisted ? undefined : tool;
+}
+
+const DIRECTORY_INSTRUCTIONS = [
+  "SealSend is a digital invitation and RSVP app. These tools act as the signed-in host.",
   "Typical flow: list_events or create_event -> add_guest/add_guests -> publish_event -> send_invitations -> get_rsvp_summary / list_responses.",
   "IDs come from list_* tools; never guess them. Dates are ISO 8601 with a timezone offset.",
-  "Before anything that contacts guests (send_invitations, send_reminders, send_announcement), spends money (buy_*, start_*checkout) or deletes data, show the host what will happen and get a clear yes.",
-  "Checkout and billing tools return a link: give it to the host to open; payment never happens inside the chat.",
-].join("\n");
+  "Before anything that contacts guests (send_invitations, send_reminders, send_announcement) or deletes data, show the host what will happen and get a clear yes.",
+];
+
+export const SERVER_INSTRUCTIONS: Record<McpProfile, string> = {
+  directory: DIRECTORY_INSTRUCTIONS.join("\n"),
+  full: [
+    ...DIRECTORY_INSTRUCTIONS,
+    "Get the same clear yes before anything that spends money (buy_*, start_*checkout). Checkout and billing tools return a link: give it to the host to open; payment never happens inside the chat.",
+  ].join("\n"),
+};
 
 type JsonRpcId = string | number | null;
 interface JsonRpcRequest {
@@ -43,10 +62,10 @@ export interface ToolResult {
   isError?: boolean;
 }
 
-const toolListCache: { value?: unknown[] } = {};
+const toolListCache: Partial<Record<McpProfile, unknown[]>> = {};
 
-export function listTools() {
-  toolListCache.value ??= MCP_TOOLS.map((tool) => ({
+export function listTools(profile: McpProfile = "full") {
+  toolListCache[profile] ??= toolsFor(profile).map((tool) => ({
     name: tool.name,
     title: tool.title,
     description: tool.description,
@@ -55,10 +74,10 @@ export function listTools() {
       title: tool.title,
       readOnlyHint: !!tool.readOnly,
       destructiveHint: !!tool.destructive,
-      openWorldHint: false,
+      openWorldHint: !!tool.outside,
     },
   }));
-  return toolListCache.value;
+  return toolListCache[profile];
 }
 
 function errorResult(message: string): ToolResult {
@@ -129,8 +148,8 @@ async function responseToResult(response: Response): Promise<ToolResult> {
   return { content: [{ type: "text", text }], isError };
 }
 
-export async function callTool(user: AuthUser, name: string, rawArgs: unknown, origin: string): Promise<ToolResult> {
-  const tool = findTool(name);
+export async function callTool(user: AuthUser, name: string, rawArgs: unknown, origin: string, profile: McpProfile = "full"): Promise<ToolResult> {
+  const tool = findTool(name, profile);
   if (!tool) return errorResult(`Unknown tool: ${name}`);
   const args = rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs) ? (rawArgs as Record<string, unknown>) : {};
   const request = buildToolRequest(tool, args, origin);
@@ -150,7 +169,7 @@ function rpcError(id: JsonRpcId, code: number, message: string): JsonRpcResponse
 }
 
 /** Handles one JSON-RPC message. Returns null for notifications (no reply). */
-export async function handleRpc(message: unknown, user: AuthUser, origin: string): Promise<JsonRpcResponse | null> {
+export async function handleRpc(message: unknown, user: AuthUser, origin: string, profile: McpProfile = "full"): Promise<JsonRpcResponse | null> {
   if (!message || typeof message !== "object" || (message as JsonRpcRequest).jsonrpc !== "2.0" || typeof (message as JsonRpcRequest).method !== "string") {
     return rpcError(null, -32600, "Invalid Request");
   }
@@ -168,18 +187,18 @@ export async function handleRpc(message: unknown, user: AuthUser, origin: string
           protocolVersion: SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : LATEST_PROTOCOL_VERSION,
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "sealsend", title: "SealSend", version: "1.0.0" },
-          instructions: SERVER_INSTRUCTIONS,
+          instructions: SERVER_INSTRUCTIONS[profile],
         },
       };
     }
     case "ping":
       return { jsonrpc: "2.0", id, result: {} };
     case "tools/list":
-      return { jsonrpc: "2.0", id, result: { tools: listTools() } };
+      return { jsonrpc: "2.0", id, result: { tools: listTools(profile) } };
     case "tools/call": {
       const name = typeof params?.name === "string" ? params.name : "";
-      if (!findTool(name)) return rpcError(id, -32602, `Unknown tool: ${name}`);
-      return { jsonrpc: "2.0", id, result: await callTool(user, name, params?.arguments, origin) };
+      if (!findTool(name, profile)) return rpcError(id, -32602, `Unknown tool: ${name}`);
+      return { jsonrpc: "2.0", id, result: await callTool(user, name, params?.arguments, origin, profile) };
     }
     case "resources/list":
       return { jsonrpc: "2.0", id, result: { resources: [] } };

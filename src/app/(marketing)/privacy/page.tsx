@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { BETA_MODE } from "@/lib/constants";
 import { SENDER_LEGAL_NAME, SENDER_POSTAL_ADDRESS, SUPPORT_EMAIL } from "@/lib/legal";
+import { isTwilioConfigured } from "@/lib/twilio";
 
 export const metadata: Metadata = {
   title: "Privacy Policy - SealSend",
@@ -20,8 +21,8 @@ export default function PrivacyPage() {
     <div className="mx-auto max-w-3xl px-4 py-16 leading-relaxed text-neutral-700 sm:px-6 sm:py-24">
       <h1 className="mb-4 font-display text-5xl text-ink sm:text-6xl">Privacy Policy</h1>
       {BETA_MODE
-        ? <p className="mb-10 text-sm text-neutral-600">Last updated: October 10, 2026</p>
-        : <p className="mb-10 text-sm text-neutral-600">Last updated: December 12, 2026</p>}
+        ? <p className="mb-10 text-sm text-neutral-600">Last updated: December 23, 2026</p>
+        : <p className="mb-10 text-sm text-neutral-600">Last updated: December 23, 2026</p>}
 
       <div className="prose prose-neutral max-w-none space-y-6">
         <section>
@@ -68,6 +69,7 @@ export default function PrivacyPage() {
           <h2 className={h2Class}>3. Guest data and the host&apos;s role</h2>
           <p>The host decides what guest data to upload and is responsible for having permission to contact those guests. SealSend handles that data on the host&apos;s behalf, only to run the Service.</p>
           <p>Hosts can also set up webhooks and client review links. These send event data to places the host chooses. We do not control those places.</p>
+          <p>Hosts can connect an AI app, such as Claude or ChatGPT, to their account. Nothing is shared until the host connects it and presses Allow. After that, the app can see and change what the host can, including guest lists and RSVPs, when the host asks it to. What it reads goes to the company behind that app, under that company&apos;s privacy policy. The host can disconnect it any time in Settings.</p>
         </section>
 
         <section>
@@ -77,7 +79,7 @@ export default function PrivacyPage() {
             <li><strong>Cloudflare</strong> hosts the web app, database (D1), uploaded media (R2), image processing, and DNS.</li>
             <li><strong>Mailgun</strong> and <strong>Cloudflare Email Service</strong> send our emails (based in the United States).</li>
             <li><strong>OpenAI</strong> is used only when you use AI drafting or chat, and AI cover images (event title, description, chosen style and your note). We send the event details you enter. They are not used to train OpenAI&apos;s models.</li>
-            {BETA_MODE
+            {BETA_MODE || !isTwilioConfigured()
               ? <li><strong>Twilio</strong> would send text messages. SMS is turned off for now.</li>
               : <li><strong>Twilio</strong> sends text messages when a host invites or reminds guests by SMS. We send the guest&apos;s phone number and the message.</li>}
             {BETA_MODE

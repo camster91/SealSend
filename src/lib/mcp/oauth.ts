@@ -32,8 +32,8 @@ export function siteOrigin(request?: Request): string {
   return request ? new URL(request.url).origin : "http://localhost:3000";
 }
 
-export function mcpResourceUrl(request?: Request): string {
-  return `${siteOrigin(request)}/api/mcp`;
+export function mcpResourceUrl(request?: Request, path: "/api/mcp" | "/mcp" = "/api/mcp"): string {
+  return `${siteOrigin(request)}${path}`;
 }
 
 // ---------- Clients ----------

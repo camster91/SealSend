@@ -14,6 +14,7 @@
 import { sendEmail as sendMailgunEmail, isMailgunConfigured } from './mailgun';
 import { assertApprovedRecipient } from './communications-safety';
 import { getBinding } from '@/lib/runtime-bindings';
+import { isUndeliverableEmail } from '@/lib/review-user';
 
 export { isMailgunConfigured };
 
@@ -100,7 +101,10 @@ export function htmlToText(html: string): string {
 }
 
 export async function sendEmail(params: SendEmailParams): Promise<{ id: string }> {
-  for (const recipient of Array.isArray(params.to) ? params.to : [params.to]) {
+  const recipients = Array.isArray(params.to) ? params.to : [params.to];
+  // The reviewers' made-up guests: count it as sent, so sending can be tried without bouncing real mail.
+  if (recipients.every(isUndeliverableEmail)) return { id: `sample-${crypto.randomUUID()}` };
+  for (const recipient of recipients) {
     assertApprovedRecipient(recipient);
   }
 

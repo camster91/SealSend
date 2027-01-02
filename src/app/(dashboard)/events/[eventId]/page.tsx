@@ -101,7 +101,8 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
   // Phone-only guests get an invite only when texts can go out: the same check send-invites uses.
   const smsInvitesEnabled = isTwilioConfigured() && canUseFeature(accountPlan, event.tier as EventTier, 'smsInvites');
   const uninvitedCount = (event.uninvited_email_count ?? 0) + (smsInvitesEnabled ? event.uninvited_phone_only_count ?? 0 : 0);
-  const smsBalance = isSmsMetered(accountPlan, event.tier as string) ? await getSmsBalance(eventId) : null;
+  // Top-ups are sold only while texts can go out.
+  const smsBalance = isTwilioConfigured() && isSmsMetered(accountPlan, event.tier as string) ? await getSmsBalance(eventId) : null;
   const canEdit = roleCan(access.role, 'edit_event');
   const canManageGuests = roleCan(access.role, 'manage_guests');
   const canExport = roleCan(access.role, 'export_responses');

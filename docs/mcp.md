@@ -3,6 +3,7 @@
 SealSend is a remote [Model Context Protocol](https://modelcontextprotocol.io) server, so a host can run the whole app from Claude, ChatGPT or any MCP client.
 
 - **Server URL:** `https://sealsend.app/api/mcp` (Streamable HTTP, stateless, JSON responses)
+- **Directory URL:** `https://sealsend.app/mcp`, the address listed in Claude's and ChatGPT's app directories. Same sign-in, but without the tools marked `unlisted` in `src/lib/mcp/tools.ts` (payments, image generation, API keys, webhooks, account deletion), which their rules bar.
 - **Sign-in:** OAuth 2.1 with dynamic client registration and PKCE. No API keys.
 - **Host page:** Settings → AI assistants (`/settings/ai`) shows the URL and lets the host disconnect apps.
 
@@ -10,7 +11,7 @@ SealSend is a remote [Model Context Protocol](https://modelcontextprotocol.io) s
 
 | Piece | File |
 | --- | --- |
-| MCP endpoint (`initialize`, `ping`, `tools/list`, `tools/call`) | `src/app/api/mcp/route.ts`, `src/lib/mcp/server.ts` |
+| MCP endpoint (`initialize`, `ping`, `tools/list`, `tools/call`) | `src/app/api/mcp/route.ts`, `src/app/mcp/route.ts`, `src/lib/mcp/endpoint.ts`, `src/lib/mcp/server.ts` |
 | Tool list (one entry per host API route) | `src/lib/mcp/tools.ts` |
 | OAuth storage and checks | `src/lib/mcp/oauth.ts` |
 | Discovery: `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` | rewrites in `next.config.ts` → `src/app/api/oauth/resource-metadata`, `src/app/api/oauth/metadata` |
@@ -34,7 +35,11 @@ Tool input schemas are generated from the same Zod rules the routes use (`src/li
 
 ## Adding a feature
 
-Add the API route as usual, then add one entry to `MCP_TOOLS` in `src/lib/mcp/tools.ts`. `tests/mcp.test.ts` fails if a host route has no tool (routes that aren't host features, like guest pages, cron and webhooks, are listed in its `NOT_TOOLS`).
+Add the API route as usual, then add one entry to `MCP_TOOLS` in `src/lib/mcp/tools.ts`. Set `readOnly`, `destructive` (also for messages, which can't be taken back) and `outside` (reaches people or pages outside SealSend) truthfully: directory reviewers check them. `tests/mcp.test.ts` fails if a host route has no tool (routes that aren't host features, like guest pages, cron and webhooks, are listed in its `NOT_TOOLS`).
+
+## Directory reviewers
+
+Settings → App directories (platform owner only) makes a sample host with a password and made-up events. It works for 90 days, has every feature, and its guests' `.invalid` addresses are never really emailed. The page also saves the code OpenAI asks for, served at `/.well-known/openai-apps-challenge`.
 
 ## Deploying
 

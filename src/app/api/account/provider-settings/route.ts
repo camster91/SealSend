@@ -6,9 +6,12 @@ import { requirePlatformOwner } from "@/lib/platform-owner";
 import { isStripeKeyAllowed } from "@/lib/billing";
 import { BETA_MODE } from "@/lib/constants";
 import type { Payments } from "@/lib/payments-status";
+import { ProviderSetupError, findMissingSettings, removeStripeWebhook, setUpProviders } from "@/lib/provider-setup";
+import { isAiChatConfigured } from "@/lib/ai/provider";
 import {
   PROVIDER_SETTING_FIELDS,
   applyProviderSettings,
+  checkTypedSettings,
   decryptRows,
   encryptSetting,
   planSettingsUpdate,
@@ -26,12 +29,13 @@ async function loadSaved(secret: string): Promise<{ values: SettingsMap; updated
 
 function describe(values: SettingsMap, updatedAt: Record<string, string>) {
   return {
-    fields: PROVIDER_SETTING_FIELDS.map((field) => ({
+    fields: PROVIDER_SETTING_FIELDS.filter((field) => !field.automatic).map((field) => ({
       key: field.key,
       label: field.label,
       provider: field.provider,
       secret: field.secret,
       hint: field.hint ?? null,
+      later: field.later ?? false,
       saved: !!values[field.key],
       preview: values[field.key] ? previewSetting(values[field.key], field.secret) : null,
       source: settingSource(field.key),
@@ -39,6 +43,7 @@ function describe(values: SettingsMap, updatedAt: Record<string, string>) {
     })),
     emailReady: isEmailConfigured(),
     smsReady: isTwilioConfigured(),
+    aiReady: isAiChatConfigured(),
     payments: paymentsStatus(),
   };
 }
@@ -82,10 +87,21 @@ export async function PUT(request: Request) {
   const clear = Array.isArray(body?.clear) ? body.clear : [];
 
   const current = await loadSaved(secret);
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://sealsend.app").replace(/\/$/, "");
   let plan;
+  let warning: string | undefined;
   try {
-    plan = planSettingsUpdate(current.values, values, clear);
+    const typed = checkTypedSettings(values);
+    plan = planSettingsUpdate(current.values, { ...typed, ...(await findMissingSettings(typed, current.values)) }, clear);
+    const made = await setUpProviders(plan, { siteUrl });
+    warning = made.warning;
+    Object.assign(plan.upserts, made.values);
+    Object.assign(plan.next, made.values);
   } catch (error) {
+    // More than one domain or phone number: the page asks the owner to pick.
+    if (error instanceof ProviderSetupError && error.choose) {
+      return NextResponse.json({ error: error.message, choose: error.choose }, { status: 409 });
+    }
     return NextResponse.json({ error: error instanceof Error ? error.message : "Those settings can't be saved." }, { status: 400 });
   }
 
@@ -100,7 +116,13 @@ export async function PUT(request: Request) {
     )),
     ...plan.deletes.map((key) => ({ text: "DELETE FROM platform_settings WHERE key = $1", params: [key] })),
   ];
-  if (statements.length > 0) await batch(statements);
+  try {
+    if (statements.length > 0) await batch(statements);
+  } catch (error) {
+    if (plan.upserts.STRIPE_WEBHOOK_ID) await removeStripeWebhook(plan.next);
+    throw error;
+  }
+  if (current.values.STRIPE_WEBHOOK_ID !== plan.next.STRIPE_WEBHOOK_ID) await removeStripeWebhook(current.values);
 
   // Key names only, never values.
   console.info("[provider-settings] updated", { saved: Object.keys(plan.upserts), cleared: plan.deletes });
@@ -108,5 +130,5 @@ export async function PUT(request: Request) {
   // This isolate uses the new keys at once; others pick them up within 30 seconds.
   applyProviderSettings(plan.next);
   const updatedAt = { ...current.updatedAt, ...Object.fromEntries(Object.keys(plan.upserts).map((key) => [key, now])) };
-  return NextResponse.json(describe(plan.next, updatedAt));
+  return NextResponse.json({ ...describe(plan.next, updatedAt), warning });
 }

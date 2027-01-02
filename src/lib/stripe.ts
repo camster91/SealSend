@@ -5,7 +5,7 @@ import { automaticTaxCheckoutParams } from "@/lib/billing";
 let stripeInstance: Stripe | null = null;
 let stripeInstanceKey: string | null = null;
 
-// The key can change while the Worker runs (Settings > Email, SMS and payments),
+// The key can change while the Worker runs (Settings > Email, SMS, payments and AI),
 // so the client is rebuilt whenever the key in process.env changes.
 export function getStripe(): Stripe {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -41,7 +41,7 @@ export async function createCheckoutSession({
         currency: "usd",
         product_data: {
           name: `SealSend ${EVENT_PASS.name} — "${eventTitle}"`,
-          description: `One event for up to ${EVENT_PASS.guestsPerEvent} guests: email and SMS invitations, guest tags, announcements, sign-up board, analytics, co-hosts, and no SealSend badge.`,
+          description: `One event for up to ${EVENT_PASS.guestsPerEvent} guests: email invitations, guest tags, announcements, sign-up board, analytics, co-hosts, and no SealSend badge.`,
         },
         unit_amount: EVENT_PASS.priceCents,
       },

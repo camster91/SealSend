@@ -71,8 +71,8 @@ export function AiAssistantSettings({ serverUrl }: { serverUrl: string }) {
             </div>
           </div>
           <ul className="list-disc space-y-1 pl-5">
-            <li><strong>Claude:</strong> Customize → Connectors → Add custom connector, then paste the URL.</li>
-            <li><strong>ChatGPT:</strong> turn on Developer mode, then add a custom MCP server (Plugins → + → Add custom MCP server), paste the URL and choose OAuth.</li>
+            <li><strong>Claude:</strong> open claude.ai/customize/connectors, press + Add, then Add custom connector, and paste the URL.</li>
+            <li><strong>ChatGPT:</strong> open chatgpt.com/plugins, press +, then Add custom MCP server, and paste the URL.</li>
             <li><strong>Other AI apps:</strong> add it as a remote MCP server (Streamable HTTP with OAuth).</li>
           </ul>
           <p>You&apos;ll be asked to sign in to SealSend and allow access. No keys to copy.</p>

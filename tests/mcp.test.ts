@@ -47,6 +47,7 @@ const NOT_TOOLS = [
   /^auth\//, /^oauth\//, /^mcp$/, /^mobile\//, /^cron\//, /^webhooks\//, /^operations\//, /^monitoring\//, /^health$/,
   /^uploads\//, /^unsubscribe\//, /^beta\//, /^waitlist$/,
   /^rsvp\//, /^signups\//, /^social\//, /^comments\//, /^guest-qr\//, /^client-shares\//, // guest/client-facing pages
+  /^account\/app-directories$/, /^openai-challenge$/, // the platform owner's directory listing page
   /^ai\/chat$/, // the website's built-in assistant; the AI client is the assistant here
   /^ai\/event-draft\/\[generationId\]\/outcome$/, // website analytics for its own AI drafts
 ];
@@ -257,6 +258,38 @@ test("an AI assistant can run a whole event through MCP", async () => {
 
   const unknown = await (await rpc(token, { jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "nope", arguments: {} } })).json();
   assert.equal(unknown.error.code, -32602);
+});
+
+test("the directory address leaves out what the app directories don't allow", async () => {
+  const { token } = await tokenFor("directory-host@example.com");
+  const directoryRoute = await import("../src/app/mcp/route");
+  const ask = async (body: unknown, bearer: string | null = token) => directoryRoute.POST(new Request("https://sealsend.test/mcp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
+    body: JSON.stringify(body),
+  }));
+  const { result } = await (await ask({ jsonrpc: "2.0", id: 1, method: "tools/list" })).json();
+  const tools = new Map<string, { title: string; annotations: Record<string, boolean> }>(result.tools.map((tool: { name: string }) => [tool.name, tool]));
+  for (const name of ["create_event", "add_guests", "send_invitations", "get_rsvp_summary", "check_in_guest"]) assert.ok(tools.has(name), name);
+  for (const name of tools.keys()) assert.doesNotMatch(name, /buy|checkout|billing_portal|provider|cover|webhook|account_/, name);
+  for (const tool of tools.values()) assert.ok(tool.title && typeof tool.annotations.readOnlyHint === "boolean" && typeof tool.annotations.destructiveHint === "boolean");
+
+  // Messages reach people and can't be taken back.
+  for (const name of ["send_invitations", "send_reminders", "send_announcement", "invite_cohost"]) {
+    assert.partialDeepStrictEqual(tools.get(name)!.annotations, { openWorldHint: true, destructiveHint: true, readOnlyHint: false });
+  }
+  const { result: hello } = await (await ask({ jsonrpc: "2.0", id: 2, method: "initialize", params: {} })).json();
+  assert.doesNotMatch(hello.instructions, /buy_|checkout/);
+
+  // Hidden tools can't be called by name either.
+  const { error } = await (await ask({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "buy_event_pass", arguments: {} } })).json();
+  assert.equal(error.code, -32602);
+
+  const refused = await ask({ jsonrpc: "2.0", id: 4, method: "tools/list" }, null);
+  assert.match(refused.headers.get("www-authenticate") ?? "", /oauth-protected-resource\/mcp"/);
+  const { GET: metadata } = await import("../src/app/api/oauth/resource-metadata/route");
+  assert.equal((await (await metadata(new Request("https://sealsend.test/api/oauth/resource-metadata?for=directory"))).json()).resource, "https://sealsend.test/mcp");
+  assert.equal((await (await metadata(new Request("https://sealsend.test/api/oauth/resource-metadata"))).json()).resource, "https://sealsend.test/api/mcp");
 });
 
 test("JSON-RPC errors follow the spec", async () => {

@@ -57,7 +57,7 @@ test('every page folder is deliberately public or private', async () => {
     if (!entry.name.startsWith('(')) { top.add(entry.name); continue; }
     for (const child of await readdir(`src/app/${entry.name}`, { withFileTypes: true })) if (child.isDirectory()) top.add(child.name);
   }
-  const open = ['api', 'callback', 'client', 'e', 'forgot-password', 'how-it-works', 'install', 'invite', 'login', 'oauth', 'pricing',
+  const open = ['api', 'callback', 'client', 'e', 'forgot-password', 'how-it-works', 'install', 'invite', 'login', 'mcp', 'oauth', 'pricing',
     'privacy', 'refunds', 'signup', 'support', 'templates', 'terms', 'unsubscribe', 'uploads', 'use-cases'];
   for (const name of top) assert.ok(open.includes(name) !== needsSignIn(`/${name}`), `${name}: add it to the private list or this open list`);
 });
@@ -77,7 +77,7 @@ test('home is short and says what happens with a second event', async () => {
   const sections = home.slice(home.indexOf('return (')).match(/<[A-Z]\w+/g)!.filter((tag) => tag !== '<JsonLd');
   assert.ok(sections.length <= 6, sections.join(' '));
   assert.match(await read('src/components/pricing/PricingFAQ.tsx'), /archive/i);
-  assert.match(home, /homeFaqs\(\)/);
+  assert.match(home, /homeFaqs\(BETA_MODE, isTwilioConfigured\(\)\)/);
   assert.match(await read('src/components/marketing/home-faqs.ts'), /archive/i);
 });
 

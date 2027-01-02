@@ -2,12 +2,13 @@ import crypto from "node:crypto";
 import { batch, queryOne } from "@/lib/db/client";
 import { SQL_NOW, abortCode, guard } from "@/lib/db/sqlite-dialect";
 import { hashPassword } from "@/lib/password";
+import { isUndeliverableEmail } from "@/lib/review-user";
 
-/** Addresses under this domain are synthetic keys for phone-only accounts; nobody may register one. */
+/** Addresses under this domain are synthetic keys for phone-only accounts; nobody may register one, or the app reviewers' sample address. */
 export const RESERVED_ACCOUNT_DOMAIN = "users.sealsend.local";
 
 export function isReservedAccountEmail(email: string): boolean {
-  return email.trim().toLowerCase().endsWith(`@${RESERVED_ACCOUNT_DOMAIN}`);
+  return email.trim().toLowerCase().endsWith(`@${RESERVED_ACCOUNT_DOMAIN}`) || isUndeliverableEmail(email);
 }
 
 /**

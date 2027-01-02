@@ -4,6 +4,7 @@ import { queryOne } from "@/lib/db/client";
 import { isStripeKeyAllowed } from "@/lib/billing";
 import { createSmsTopUpCheckoutSession } from "@/lib/stripe";
 import { isSmsMetered } from "@/lib/sms-allowance";
+import { isTwilioConfigured } from "@/lib/twilio";
 import { getUserTier } from "@/lib/subscription";
 import { recordActivationEventSafely } from "@/lib/analytics/activation-events";
 import { BETA_MODE } from "@/lib/constants";
@@ -39,6 +40,11 @@ export async function POST(request: NextRequest) {
 
     if (!isSmsMetered(await getUserTier(event.user_id), event.tier)) {
       return NextResponse.json({ error: "SMS top-ups are only needed for Event Pass events" }, { status: 400 });
+    }
+
+    // Never take money for texts SealSend can't send.
+    if (!isTwilioConfigured()) {
+      return NextResponse.json({ error: "Text messages aren't available right now, so top-ups are paused." }, { status: 503 });
     }
 
     if (!isStripeKeyAllowed()) {
