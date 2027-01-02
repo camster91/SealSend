@@ -6,6 +6,7 @@ import sitemap from '../src/app/sitemap';
 import { homeFaqs } from '../src/components/marketing/home-faqs';
 import { PaidTerms } from '../src/components/marketing/legal/PaidTerms';
 import { RefundPolicy } from '../src/components/marketing/legal/RefundPolicy';
+import { ORDER_TERMS } from '../src/lib/order-confirmation';
 import { pricingFaqs } from '../src/components/pricing/PricingFAQ';
 import { BETA_MODE, EVENT_PASS, EVENT_PASS_TEXTS_FEATURE, PRO_ANNUAL, PUBLIC_PRICING_PLANS } from '../src/lib/constants';
 import { SUPPORT_EMAIL } from '../src/lib/legal';
@@ -158,6 +159,10 @@ test('refund policy covers each purchase and how to ask', async () => {
     `mailto:${SUPPORT_EMAIL}`, 'consumer protection law',
   ]) assert.ok(html.includes(phrase), `refund policy must say: ${phrase}`);
   assert.match(await read('src/components/marketing/legal/RefundPolicy.tsx'), /DRAFT FOR OWNER \/ LEGAL REVIEW/);
+
+  // The order email must promise exactly what the site does.
+  const site = (html + renderToStaticMarkup(<PaidTerms textsAvailable />)).replace(/&#x27;/g, "'").replace(/&gt;/g, '>');
+  for (const line of Object.values(ORDER_TERMS).flat()) assert.ok(site.includes(line), `the site must also say: ${line}`);
 
   const page = await read('src/app/(marketing)/refunds/page.tsx');
   assert.match(page, /if \(BETA_MODE\) notFound\(\);/);

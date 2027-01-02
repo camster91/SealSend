@@ -9,7 +9,7 @@
  * range for card refunds).
  */
 import Link from "next/link";
-import { SUPPORT_EMAIL } from "@/lib/legal";
+import { REFUND_WINDOW_DAYS, SUPPORT_EMAIL } from "@/lib/legal";
 import {
   legalDateClass,
   legalH2Class as h2Class,
@@ -20,7 +20,6 @@ import {
 } from "./styles";
 
 export const REFUND_POLICY_LAST_UPDATED = "December 12, 2026";
-export const REFUND_WINDOW_DAYS = 14;
 
 /** `textsAvailable`: whether SealSend can send texts today. Top-ups are only sold while it can. */
 export function RefundPolicy({ textsAvailable }: { textsAvailable: boolean }) {
